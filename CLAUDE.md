@@ -12,9 +12,9 @@
 ## Pipeline (run in order)
 
 ```
-[1] SCORE          → Apollo company search → scoring-criteria.md → outputs/companies-scored.csv
+[1] SCORE          → Apollo company search → 1-scoring-criteria.md → outputs/companies-scored.csv
 [2] FIND CONTACTS  → Apollo people search at scored companies → verified emails → outputs/contacts.csv
-[3] WRITE COPY     → copy-frameworks.md → personalized sequences → outputs/email-sequences.md
+[3] WRITE COPY     → 3-copy-frameworks.md → personalized sequences → outputs/email-sequences.md
 [4] DEPLOY         → import prospects into Saleshandy sequence → campaign goes live 🚀
 ```
 
@@ -34,7 +34,7 @@
 
 **Goal:** A tiered list of TiltIt-fit companies.
 
-1. Read `scoring-criteria.md`.
+1. Read `1-scoring-criteria.md`.
 2. Translate TiltIt's ICP into Apollo **company** filters:
    - `organization_num_employees_ranges`: ["6,15","16,50","51,100"] (TiltIt sweet spot)
    - industry / keywords: video editing, post-production, content creation, SaaS demo, motion graphics, tutorials
@@ -62,7 +62,7 @@ python lib/apollo_client.py --contacts --limit 5
 
 ## [3] WRITE COPY — Personalized Sequences
 
-Read `copy-frameworks.md`. Tier picks the framework:
+Read `3-copy-frameworks.md`. Tier picks the framework:
 - **Tier 1 (75-100)** → Direct Value Prop
 - **Tier 2 (50-74)** → Problem-Agitate-Solve
 - **Tier 3 (25-49)** → Social Proof
@@ -71,7 +71,7 @@ Use Saleshandy merge tags. 4-step sequences. Output `outputs/email-sequences.md`
 
 ## [4] DEPLOY — Push to Saleshandy
 
-Read `saleshandy-api-docs.md`. List sequences → import prospects from `outputs/contacts.csv` → add sending inbox → activate. Campaign goes live.
+Read `4-saleshandy-api-docs.md`. List sequences → import prospects from `outputs/contacts.csv` → add sending inbox → activate. Campaign goes live.
 
 ```bash
 python lib/saleshandy_client.py --deploy --sequence "<sequenceId>"
@@ -79,14 +79,15 @@ python lib/saleshandy_client.py --deploy --sequence "<sequenceId>"
 
 ---
 
-## Strategy Documents
-- `apollo-api-docs.md` → Apollo lead-list reference (read before [1] and [2])
-- `scoring-criteria.md` → ICP rubric (read before [1])
-- `copy-frameworks.md` → email copy rules (read before [3])
-- `saleshandy-api-docs.md` → Saleshandy reference (read before [4])
-- `FLOW-EXAMPLE.md` → **canonical end-to-end walkthrough with real commands + outputs. Follow this flow.**
+## Strategy Documents (numbered in pipeline order)
+- `0-README.md` → overview + tool list
+- `1-scoring-criteria.md` → ICP rubric (read before [1])
+- `2-apollo-api-docs.md` → Apollo lead-list reference (read before [1] and [2])
+- `3-copy-frameworks.md` → email copy rules (read before [3])
+- `4-saleshandy-api-docs.md` → Saleshandy reference (read before [4])
+- `5-FLOW-EXAMPLE.md` → **canonical end-to-end walkthrough with real commands + outputs. Follow this flow.**
 
-## How to run (mirror FLOW-EXAMPLE.md)
+## How to run (mirror 5-FLOW-EXAMPLE.md)
 ```bash
 python3 lib/apollo_client.py --companies --limit 5 --locations "United States" --min-employees 50
 # Claude scores companies → outputs/companies-scored.csv

@@ -12,7 +12,7 @@ No code. No guesswork. Just type what you want, and watch it execute.
 
 > 💡 **What you're getting:** A complete, copy-paste-ready system that turns Claude into your personal SDR. You'll have the folder structure, the brain file, scoring templates, email frameworks, and the exact prompts to run everything end-to-end.
 
-> ▶️ **See it run:** [`FLOW-EXAMPLE.md`](FLOW-EXAMPLE.md) is a real end-to-end walkthrough (US video agencies → ICP scored → Tier 1 verified contacts → personalized copy → loaded into Saleshandy). Real commands, real outputs. Start there.
+> ▶️ **See it run:** [`5-FLOW-EXAMPLE.md`](5-FLOW-EXAMPLE.md) is a real end-to-end walkthrough (US video agencies → ICP scored → Tier 1 verified contacts → personalized copy → loaded into Saleshandy). Real commands, real outputs. Start there.
 
 ---
 
@@ -40,9 +40,9 @@ This is what your project looks like. Every file has a purpose.
 ```
 ai-cold-email-campaign/
 ├── CLAUDE.md              ← The Brain (tells AI what to do)
-├── scoring-criteria.md    ← ICP Scoring Rubric
-├── copy-framework.md      ← Email Copy Rules
-├── saleshandy-api-docs.md ← API Documentation
+├── 1-scoring-criteria.md    ← ICP Scoring Rubric
+├── 3-copy-frameworks.md      ← Email Copy Rules
+├── 4-saleshandy-api-docs.md ← API Documentation
 ├── api-keys.md            ← Your API Keys
 ├── .env                   ← Environment Variables
 ├── lib/
@@ -82,14 +82,14 @@ The brain file is the single most important file in your project. It tells Claud
 6. Read strategy docs BEFORE executing any step
 
 ## Strategy Documents
-- `scoring-criteria.md` → ICP scoring rubric (read before scoring)
-- `copy-framework.md` → Email copy rules (read before writing sequences)
-- `saleshandy-api-docs.md` → API reference (read before API calls)
+- `1-scoring-criteria.md` → ICP scoring rubric (read before scoring)
+- `3-copy-frameworks.md` → Email copy rules (read before writing sequences)
+- `4-saleshandy-api-docs.md` → API reference (read before API calls)
 
 ## Available Tools
 
 ### 1. Company Scoring
-- Read `scoring-criteria.md` for dimensions and thresholds
+- Read `1-scoring-criteria.md` for dimensions and thresholds
 - Input: `outputs/companies.csv`
 - Process: Python script, score each company across all dimensions
 - Output: `outputs/companies-scored.csv` with tier assignments
@@ -101,7 +101,7 @@ The brain file is the single most important file in your project. It tells Claud
 - Add them to your `companies.csv` before running the pipeline
 
 ### 3. Email Copy Generation
-- Read `copy-framework.md` for tone, structure, and frameworks
+- Read `3-copy-frameworks.md` for tone, structure, and frameworks
 - Generate sequences using Saleshandy merge tags: {{First Name}}, {{Company}}, {{Job Title}}
 - Create A/B variants for subject lines
 - Output: `outputs/email-sequences.md`
@@ -489,13 +489,13 @@ This is the full flow from raw company list to live campaign:
 companies.csv (your company list)
        │
        ▼
-[1] SCORE → reads scoring-criteria.md → Python script → companies-scored.csv
+[1] SCORE → reads 1-scoring-criteria.md → Python script → companies-scored.csv
        │
        ▼
 [2] FIND CONTACTS → Saleshandy Lead Finder (UI) → export verified emails
        │
        ▼
-[3] WRITE COPY → reads copy-framework.md → generates personalized sequences
+[3] WRITE COPY → reads 3-copy-frameworks.md → generates personalized sequences
        │
        ▼
 [4] DEPLOY → imports prospects into Saleshandy sequence → campaign goes live 🚀
