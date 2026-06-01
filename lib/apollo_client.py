@@ -30,12 +30,21 @@ HEADERS = {
     "X-Api-Key": API_KEY or "",
 }
 
-# TiltIt ICP filters
+# TiltIt ICP filters (defaults; override via CLI flags)
 EMPLOYEE_RANGES = ["6,15", "16,50", "51,100"]
 COMPANY_KEYWORDS = [
-    "video editing", "post production", "content creation",
-    "saas demo", "motion graphics", "tutorials",
+    "video production agency", "video editing agency", "post production studio",
+    "video marketing agency", "creative video agency", "explainer video",
+    "video content agency", "motion graphics studio",
 ]
+# Named presets so --min-employees 50 maps to Apollo's range buckets.
+# Capped at 1000 — above that you're hitting enterprises, not sellable agencies.
+EMPLOYEE_RANGE_PRESETS = {
+    50: ["51,100", "101,200", "201,500", "501,1000"],
+    100: ["101,200", "201,500", "501,1000"],
+    200: ["201,500", "501,1000"],
+    0: EMPLOYEE_RANGES,
+}
 # Apollo's api_search ignores strict person_titles (over-filters to 0 on small
 # agencies). person_seniorities is the reliable decision-maker gate. Include
 # "manager" — half the real decision-makers at small post houses are Ops/Broadcast Managers.
@@ -77,15 +86,21 @@ def _post(path, payload):
     r.raise_for_status()
 
 
-def search_companies(limit=5):
-    """[1] Company-level search → companies-scored.csv (unscored shell; scoring is Claude's job)."""
+def search_companies(limit=5, locations=None, min_employees=0):
+    """[1] Company-level search → companies.csv (unscored shell; scoring is Claude's job)."""
     _require_key()
-    data = _post("/api/v1/mixed_companies/search", {
-        "organization_num_employees_ranges": EMPLOYEE_RANGES,
+    ranges = EMPLOYEE_RANGE_PRESETS.get(min_employees, EMPLOYEE_RANGES)
+    payload = {
+        "organization_num_employees_ranges": ranges,
         "q_organization_keyword_tags": COMPANY_KEYWORDS,
         "page": 1,
         "per_page": limit,
-    })
+    }
+    if locations:
+        payload["organization_locations"] = locations
+    filt = f"locations={locations or 'any'}, employees>={min_employees or 'any'}"
+    print(f"[1] searching: {filt}")
+    data = _post("/api/v1/mixed_companies/search", payload)
     orgs = data.get("organizations", [])[:limit]
     path = OUT / "companies.csv"
     with open(path, "w", newline="") as f:
@@ -105,15 +120,24 @@ def search_companies(limit=5):
     return orgs
 
 
-def find_contacts(limit=5):
-    """[2] People-level search per company → reveal verified email → contacts.csv."""
+def find_contacts(limit=5, source="companies.csv", tier=None):
+    """[2] People-level search per company → reveal verified email → contacts.csv.
+
+    source: which CSV to read companies from (companies.csv or companies-scored.csv).
+    tier:   if set, only target companies whose 'tier' column matches (e.g. "1").
+    """
     _require_key()
-    companies_csv = OUT / "companies.csv"
+    companies_csv = OUT / source
     if not companies_csv.exists():
-        sys.exit("Run --companies first (need outputs/companies.csv).")
+        sys.exit(f"Missing {companies_csv}. Run --companies (and scoring) first.")
 
     with open(companies_csv) as f:
         companies = list(csv.DictReader(f))
+
+    if tier is not None:
+        companies = [c for c in companies if str(c.get("tier", "")).strip() == str(tier)]
+        print(f"[2] filtered to Tier {tier}: {len(companies)} companies "
+              f"({', '.join(c['company'] for c in companies)})")
 
     rows = []
     for c in companies[:limit]:
@@ -158,10 +182,11 @@ def find_contacts(limit=5):
             "first_name": enriched.get("first_name") or p.get("first_name", ""),
             "last_name": enriched.get("last_name") or p.get("last_name", ""),
             "title": p.get("title") or enriched.get("title", ""),
-            "company": c["company"],
-            "domain": c["domain"],
-            "employee_count": c["employee_count"],
-            "industry": c["industry"],
+            "company": c.get("company", ""),
+            "domain": c.get("domain", ""),
+            "employee_count": c.get("employee_count") or c.get("employees", ""),
+            "industry": c.get("industry", ""),
+            "tier": c.get("tier", ""),
             "linkedin_url": enriched.get("linkedin_url") or p.get("linkedin_url", ""),
             "email": enriched.get("email", ""),
             "email_status": enriched.get("email_status", ""),
@@ -169,7 +194,7 @@ def find_contacts(limit=5):
 
     path = OUT / "contacts.csv"
     cols = ["first_name", "last_name", "title", "company", "domain",
-            "employee_count", "industry", "linkedin_url", "email", "email_status"]
+            "employee_count", "industry", "tier", "linkedin_url", "email", "email_status"]
     with open(path, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=cols)
         w.writeheader()
@@ -184,11 +209,16 @@ if __name__ == "__main__":
     ap.add_argument("--companies", action="store_true", help="[1] company-level search")
     ap.add_argument("--contacts", action="store_true", help="[2] decision-maker search + enrich")
     ap.add_argument("--limit", type=int, default=5, help="test cap (default 5)")
+    ap.add_argument("--locations", nargs="+", help='HQ locations, e.g. --locations "United States"')
+    ap.add_argument("--min-employees", type=int, default=0, help="50 / 100 / 200 (maps to Apollo ranges)")
+    ap.add_argument("--from", dest="source", default="companies.csv",
+                    help="source CSV for --contacts (e.g. companies-scored.csv)")
+    ap.add_argument("--tier", help="only target this tier when reading scored CSV (e.g. 1)")
     args = ap.parse_args()
 
     if args.companies:
-        search_companies(args.limit)
+        search_companies(args.limit, args.locations, args.min_employees)
     elif args.contacts:
-        find_contacts(args.limit)
+        find_contacts(args.limit, args.source, args.tier)
     else:
         ap.print_help()

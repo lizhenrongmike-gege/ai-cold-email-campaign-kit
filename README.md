@@ -12,6 +12,8 @@ No code. No guesswork. Just type what you want, and watch it execute.
 
 > 💡 **What you're getting:** A complete, copy-paste-ready system that turns Claude into your personal SDR. You'll have the folder structure, the brain file, scoring templates, email frameworks, and the exact prompts to run everything end-to-end.
 
+> ▶️ **See it run:** [`FLOW-EXAMPLE.md`](FLOW-EXAMPLE.md) is a real end-to-end walkthrough (US video agencies → ICP scored → Tier 1 verified contacts → personalized copy → loaded into Saleshandy). Real commands, real outputs. Start there.
+
 ---
 
 ## 🔧 Tools You'll Need

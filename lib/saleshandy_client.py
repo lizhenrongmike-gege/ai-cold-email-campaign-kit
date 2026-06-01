@@ -62,8 +62,11 @@ def _get_first_step_id(sequence_id):
     sys.exit(f"Sequence {sequence_id} not found or has no steps. Create a step in the UI.")
 
 
-def deploy(sequence_id, inbox_id=None, dry_run=False, step_id=None):
-    """Attach inbox → import contacts.csv prospects to step 1 → resume sequence."""
+def deploy(sequence_id, inbox_id=None, dry_run=False, step_id=None, no_activate=False):
+    """Attach inbox → import contacts.csv prospects to step 1 → resume sequence.
+
+    no_activate=True imports/loads only and never activates (nothing sends).
+    """
     _require_key()
     contacts = OUT / "contacts.csv"
     if not contacts.exists():
@@ -120,7 +123,7 @@ def deploy(sequence_id, inbox_id=None, dry_run=False, step_id=None):
             "stepId": step_id,
             "conflictAction": "overwrite",
             "verifyProspects": False,
-            "tags": ["tiltit-test"],
+            "tags": ["tiltit-tier1"],
         },
         timeout=60,
     )
@@ -139,7 +142,12 @@ def deploy(sequence_id, inbox_id=None, dry_run=False, step_id=None):
                     break
             time.sleep(2)
 
-    # 4. activate (resume == launch). Handle the common "no active inbox" gate cleanly.
+    # 4. activate (resume == launch) — SKIPPED when no_activate is set (load-only).
+    if no_activate:
+        print(f"\n✅ Loaded {len(prospect_list)} prospects into sequence {sequence_id}. "
+              "NOT activated (load-only). Nothing will send.")
+        return
+
     act = requests.post(
         f"{BASE}/sequences/status",
         headers=HEADERS,
@@ -206,6 +214,7 @@ if __name__ == "__main__":
     ap.add_argument("--inbox", help="email account id to attach (optional)")
     ap.add_argument("--step", help="step id to import into (skips slow re-fetch)")
     ap.add_argument("--dry-run", action="store_true", help="print payload, send nothing")
+    ap.add_argument("--no-activate", action="store_true", help="load prospects only, never activate/send")
     ap.add_argument("--remove", action="store_true", help="undo: remove contacts.csv prospects from sequence")
     args = ap.parse_args()
 
@@ -218,6 +227,6 @@ if __name__ == "__main__":
     elif args.deploy:
         if not args.sequence:
             sys.exit("--deploy needs --sequence <id>")
-        deploy(args.sequence, args.inbox, args.dry_run, args.step)
+        deploy(args.sequence, args.inbox, args.dry_run, args.step, args.no_activate)
     else:
         ap.print_help()

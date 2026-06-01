@@ -84,6 +84,17 @@ python lib/saleshandy_client.py --deploy --sequence "<sequenceId>"
 - `scoring-criteria.md` → ICP rubric (read before [1])
 - `copy-frameworks.md` → email copy rules (read before [3])
 - `saleshandy-api-docs.md` → Saleshandy reference (read before [4])
+- `FLOW-EXAMPLE.md` → **canonical end-to-end walkthrough with real commands + outputs. Follow this flow.**
+
+## How to run (mirror FLOW-EXAMPLE.md)
+```bash
+python3 lib/apollo_client.py --companies --limit 5 --locations "United States" --min-employees 50
+# Claude scores companies → outputs/companies-scored.csv
+python3 lib/apollo_client.py --contacts --from companies-scored.csv --tier 1 --limit 5
+# Claude writes copy → outputs/email-sequences.md
+python3 lib/saleshandy_client.py --deploy --sequence <SEQ_ID> --step <STEP_ID> --no-activate
+```
+`--no-activate` loads prospects without sending. Drop it (and connect an inbox) to go live.
 
 ## Environment
 - API keys in `.env` — `APOLLO_API_KEY` (header `X-Api-Key`), `SALESHANDY_API_KEY`.
