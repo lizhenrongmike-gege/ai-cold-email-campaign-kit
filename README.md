@@ -20,6 +20,14 @@
 
 ---
 
+### 🎥 Watch the Full Guide
+
+> **[▶️ Watch the full step-by-step setup on YouTube](https://youtu.be/_wfW3msqpYM)** — I walk through this entire kit end to end, from empty folder to loaded campaign.
+
+[![Watch the full guide](https://img.youtube.com/vi/_wfW3msqpYM/maxresdefault.jpg)](https://youtu.be/_wfW3msqpYM)
+
+---
+
 ### 🛠️ Tools You'll Need
 
 🎯 **[Apollo](https://get.apollo.io/manthan)** (lead list) • 📨 **[Saleshandy](https://www.saleshandy.com/?p=v3&via=manthan)** (send) • 🚀 **[Smartlead](https://smartlead.ai/?via=manthan)** (inboxes) • 📥 **[Maildoso](https://maildoso.com/?ref=manthan)** (infra) • ⚙️ **[n8n](https://n8n.partnerlinks.io/manthan)** (automation)
@@ -392,6 +400,7 @@ Everything I run for AI-powered outbound:
 
 Built by **Manthan Patel** (@LeadGenMan)
 
+- ▶️ [**Full setup guide (YouTube)**](https://youtu.be/_wfW3msqpYM)
 - 🔗 [LinkedIn](https://www.linkedin.com/in/leadgenmanthan/)
 - 📸 [Instagram](https://www.instagram.com/leadgenman/)
 - 🎥 [YouTube](https://www.youtube.com/@LeadGenMan)
