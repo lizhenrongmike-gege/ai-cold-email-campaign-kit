@@ -8,7 +8,7 @@
 
 ### 🛠️ Tools You'll Need
 
-🎯 **[Apollo](https://get.apollo.io/manthan)** (lead list) • 📨 **[Saleshandy](https://www.saleshandy.com/?p=v3&via=manthan)** (send) • 🚀 **[Smartlead](https://smartlead.ai/?via=manthan)** (inboxes) • 📥 **[Maildoso](https://maildoso.com/?ref=manthan)** (infra) • 🌐 **[Bright Data](https://get.brightdata.com/manthan)** (data)
+🎯 **[Apollo](https://get.apollo.io/manthan)** (lead list) • 📨 **[Saleshandy](https://www.saleshandy.com/?p=v3&via=manthan)** (send) • 🚀 **[Smartlead](https://smartlead.ai/?via=manthan)** (inboxes) • 📥 **[Maildoso](https://maildoso.com/?ref=manthan)** (infra) • ⚙️ **[n8n](https://n8n.partnerlinks.io/manthan)** (automation)
 
 ---
 
@@ -38,7 +38,7 @@ These are the exact tools I run for AI-powered outbound. Sign up through the lin
 | [Saleshandy](https://www.saleshandy.com/?p=v3&via=manthan) | Cold email platform. Sequences, sending, analytics. **This sends your campaign.** |
 | [Smartlead](https://smartlead.ai/?via=manthan) | Alternative cold email platform. Unlimited inboxes, strong deliverability and warmup. |
 | [Maildoso](https://maildoso.com/?ref=manthan) | Email infrastructure. Spin up sending domains and inboxes with proper deliverability. |
-| [Bright Data](https://get.brightdata.com/manthan) | Web scraping and data collection for deeper company research and enrichment at scale. |
+| [n8n](https://n8n.partnerlinks.io/manthan) | Workflow automation. Connect the pipeline to run campaigns on autopilot, schedule runs, sync to your CRM. |
 
 ---
 
@@ -127,7 +127,7 @@ Everything I run for AI-powered outbound:
 - 📨 **[Saleshandy](https://www.saleshandy.com/?p=v3&via=manthan)** — cold email sequences + sending
 - 🚀 **[Smartlead](https://smartlead.ai/?via=manthan)** — unlimited inboxes + deliverability
 - 📥 **[Maildoso](https://maildoso.com/?ref=manthan)** — sending infrastructure + domains
-- 🌐 **[Bright Data](https://get.brightdata.com/manthan)** — scraping + data at scale
+- ⚙️ **[n8n](https://n8n.partnerlinks.io/manthan)** — workflow automation + autopilot
 - 🎬 **[TiltIt](https://tiltit.video)** — turn screen recordings into cinematic 3D animated videos
 
 ---
