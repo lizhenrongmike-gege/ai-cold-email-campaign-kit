@@ -77,6 +77,24 @@ cp .env.example .env        # then paste your APOLLO_API_KEY and SALESHANDY_API_
 
 ## 🧠 The Pipeline
 
+The full flow, from an empty folder to a loaded campaign:
+
+```
+Your ICP (plain English: "US video agencies, 50+ employees")
+         |
+         ▼
+[1] SCORE          → Apollo company search → 1-scoring-criteria.md → companies-scored.csv
+         |
+         ▼
+[2] FIND CONTACTS  → Apollo people search at Tier 1 companies → reveal verified emails → contacts.csv
+         |
+         ▼
+[3] WRITE COPY     → reads 3-copy-frameworks.md → personalized sequences → email-sequences.md
+         |
+         ▼
+[4] DEPLOY         → imports prospects into Saleshandy sequence → loaded (no auto-send) 🚀
+```
+
 ### [1] SCORE — Build & tier the company list
 Apollo company search filtered to your ICP. Claude enriches each company and scores it 0-100 with `1-scoring-criteria.md`.
 
