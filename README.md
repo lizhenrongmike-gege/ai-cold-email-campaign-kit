@@ -28,6 +28,14 @@
 
 ---
 
+### 🎓 Join the Community
+
+Get help setting this up, share what's working, and learn AI-powered outbound with me and 1000s of others inside the **AI Inner Circle**.
+
+> **[👉 Join the AI Inner Circle on Skool (free)](https://www.skool.com/ai-inner-circle/about)**
+
+---
+
 ### 🛠️ Tools You'll Need
 
 🎯 **[Apollo](https://get.apollo.io/manthan)** (lead list) • 📨 **[Saleshandy](https://www.saleshandy.com/?p=v3&via=manthan)** (send) • 🚀 **[Smartlead](https://smartlead.ai/?via=manthan)** (inboxes) • 📥 **[Maildoso](https://maildoso.com/?ref=manthan)** (infra) • ⚙️ **[n8n](https://n8n.partnerlinks.io/manthan)** (automation)
@@ -401,6 +409,7 @@ Everything I run for AI-powered outbound:
 Built by **Manthan Patel** (@LeadGenMan)
 
 - ▶️ [**Full setup guide (YouTube)**](https://youtu.be/_wfW3msqpYM)
+- 🎓 [**AI Inner Circle community (Skool)**](https://www.skool.com/ai-inner-circle/about)
 - 🔗 [LinkedIn](https://www.linkedin.com/in/leadgenmanthan/)
 - 📸 [Instagram](https://www.instagram.com/leadgenman/)
 - 🎥 [YouTube](https://www.youtube.com/@LeadGenMan)
@@ -415,6 +424,6 @@ Built by **Manthan Patel** (@LeadGenMan)
 
 Open Claude, paste the brain file, drop in your keys, and run your first campaign today.
 
-⭐ **If this saved you time, star the repo and share it.**
+⭐ **If this saved you time, star the repo and [join the community](https://www.skool.com/ai-inner-circle/about).**
 
 </div>
