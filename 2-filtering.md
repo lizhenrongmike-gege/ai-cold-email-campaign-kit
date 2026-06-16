@@ -1,0 +1,65 @@
+# 2 — Filtering & Fit (Stage [2])
+
+Two tracks: **`ai_eng`** (AI / agent-adjacent generalist) and **`gtm_eng`** (sales /
+growth-adjacent). Run per `--track`. Output: `outputs/<track>/signals-filtered.csv`
+with `track, kept, cut_reason, fit_label, matched_anchor, fit_reason`; rejects →
+`outputs/rejected.csv`. Enrich + draft top-down `strong → possible → edge` to the cap.
+
+**Dominant axis (everywhere):** weight **core-function fit to my actual strengths**
+(AI/agent-eng primary; GTM growth-systems secondary) most heavily — strong peripheral
+signals (stage, visa, remote) don't rescue a core mismatch.
+
+## Layer 1 — deterministic scripts (`lib/filters/`, JobSpy postings only)
+
+Built in Plan 4. On a posting's `title`+`description`: reject hard ceilings
+(`floor ≥ 3 yrs required`, clean-senior titles), demote near-ceilings / `Manager` /
+`Lead`-as-seniority (protect "lead generation"), boost early-career terms, sort
+boost→neutral→demote. **YC signals have no `description` and bypass Layer 1.**
+
+## Layer 2 — anchor classification (this doc, in-session agent)
+
+Instruction (the whole prompt): *For each surviving posting, compare it to the anchors
+for its track; assign the nearest label `strong`/`possible`/`edge`; **reject** anything
+a clear notch below EDGE. Judge on the dimensions in each `why:` (stage, seniority,
+generalist, core-fit, location), not surface wording. Weight core-function fit to my
+strengths most heavily.* Then apply gates: **track** (cut keyword-dragged non-fits),
+**location** (SF Bay or genuinely remote-eligible), **soft-ceiling** (PhD/clearance/
+"deep expertise"/senior-in-prose the regex missed). Record `matched_anchor`+`fit_reason`.
+
+### Track: ai_eng
+#### STRONG — loomAI · AI Innovation Associate (contract-to-hire)
+> Founder-led AI platform/advisory. "Part builder, experimenter, storyteller." Build
+> AI demos, agentic workflows, PoCs (internal+client). Build w/ LLMs/APIs/no-code.
+> "Recent grads & early-career encouraged — hire for potential, not pedigree." Remote US.
+why: early/founder-led · core = agentic workflows + AI demos (direct match) · generalist ·
+explicit early-career, no YOE floor · remote US/OPT  → ceiling of "strong"
+
+#### EDGE (reject boundary) — *backfill from a real run* (an ai_eng role just barely
+acceptable: a notch more senior/specialist and it would be rejected).
+
+### Track: gtm_eng
+#### POSSIBLE — WeKruit · Consumer PM, Growth & Engagement (New Grad)
+> Startup; own consumer product idea→launch; activation/retention/lifecycle; A/B,
+> Amplitude/Mixpanel/SQL; AI-native features. New Grad; Remote or SF; H-1B/OPT sponsorship.
+why: great stage + early-career + remote/SF + visa + AI-native, BUT core = product/PM &
+growth-design, only adjacent to my AI/agent-eng strength  → stretch = "possible"
+
+#### EDGE (reject boundary) — Socure · GTM Operations Analyst
+> Scaling co, FY26 planning, RevOps glue; pipeline/forecasting/SIP; Clari/Salesforce/
+> MEDDPICC/CPQ. 2–5+ yrs GTM/Rev/Sales Ops required. Hubs incl. SF. Agentic-AI tangential.
+why: later/scaling · narrow GTM-ops specialist · 2–5+ yr floor · weak AI core; SF hub
+keeps it in-bounds  → boundary; anything weaker → reject
+
+> Backfill a `gtm_eng/STRONG` and an `ai_eng/EDGE` as real runs come in.
+
+## YC company-level fit (no JD → no anchors)
+
+YC `yc_batch_listing` signals are companies, not roles. Classify by company profile
+(`long_description`, `one_liner`, `all_locations`, `team_size`, `isHiring`, `tags`):
+- **track_hint:** AI/agent product → `ai_eng`; growth/sales/GTM product → `gtm_eng`; else cut.
+- **fit_label:** `strong` = early (small team, recent batch, `isHiring`) + clear track-fit
+  + plausibly needs an early AI/GTM generalist; `possible` = relevant but fuzzier; `edge`
+  = bigger or weak track-fit. Below edge → reject.
+- **location:** prefer SF Bay (`all_locations`) or plausibly remote-friendly.
+- Same dominant axis: would this company plausibly hire someone whose core strength is
+  AI/agent-eng (or GTM growth-systems)?
