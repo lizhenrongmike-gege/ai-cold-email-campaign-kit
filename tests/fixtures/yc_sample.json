@@ -1,0 +1,132 @@
+[
+  {
+    "id": 29697,
+    "name": "Stormy",
+    "slug": "stormy",
+    "former_names": [
+      "1nterface.ai",
+      "stormy.ai",
+      "Stormy AI \u2013 Autonomous marketing agent",
+      "Stormy AI \u2013 Vibe marketing agent",
+      "Stormy AI"
+    ],
+    "small_logo_thumb_url": "https://bookface-images.s3.amazonaws.com/small_logos/a4f3f3c7294f8988b367d1e4a0f95cecc0483ea8.png",
+    "website": "https://stormy.ai",
+    "all_locations": "San Francisco, CA, USA",
+    "long_description": "Stormy: AI-Driven Influencer Marketing\r\n\r\nStreamline influencer outreach and let your product shine.\r\n\t\u2022\tDiscover: AI pinpoints ideal influencers with 99.8% accuracy.\r\n\t\u2022\tOutreach: Auto-send personalized emails and follow-ups.\r\n\t\u2022\tClose: AI negotiates and finalizes deals seamlessly.\r\n\r\nFocus on building\u2014Stormy handles distribution on autopilot.\r\n\r\nFounders from YC have discount! Please DM me on twitter: @karmedge or email",
+    "one_liner": "Al platform that makes social marketing as easy as running a Google\u2026",
+    "team_size": 5,
+    "industry": "B2B",
+    "subindustry": "B2B -> Marketing",
+    "launched_at": 1723238839,
+    "tags": [
+      "SaaS",
+      "B2B",
+      "Marketing",
+      "AI"
+    ],
+    "tags_highlighted": [],
+    "top_company": false,
+    "isHiring": false,
+    "nonprofit": false,
+    "batch": "Summer 2025",
+    "status": "Active",
+    "industries": [
+      "B2B",
+      "Marketing"
+    ],
+    "regions": [
+      "United States of America",
+      "America / Canada"
+    ],
+    "stage": "Early",
+    "app_video_public": false,
+    "demo_day_video_public": false,
+    "app_answers": null,
+    "question_answers": false,
+    "url": "https://www.ycombinator.com/companies/stormy",
+    "api": "https://yc-oss.github.io/api/batches/summer-2025/stormy.json"
+  },
+  {
+    "id": 30086,
+    "name": "Autumn",
+    "slug": "autumn",
+    "former_names": [
+      "Recase"
+    ],
+    "small_logo_thumb_url": "https://bookface-images.s3.amazonaws.com/small_logos/6a032c69ab86b17f432855010110e329002ec9e2.png",
+    "website": "https://useautumn.com",
+    "all_locations": "London, United Kingdom",
+    "long_description": "Autumn is open-source infrastructure over Stripe that allows AI startups to build their pricing plans quickly, and flexibly. We act as your app's DB and manage who's paying for what, track usage and manage customer feature access.\r\n\r\nYC companies use us because we make it easy to handle common pricing models like usage-based, credits, subscriptions, rollovers and more in 3 functions and no webhooks. \r\n\r\nAs you scale, you get reliable billing, that you can change however you want without wrangling code (we handle versioning, migrations etc), and manage custom pricing too. Everything you could down the line (credits, multiple subscription groups, rollovers, referral program, usage analytics, centralized team billing etc), you can drop in at any point. ",
+    "one_liner": "Billing infrastructure for AI",
+    "team_size": 2,
+    "industry": "B2B",
+    "subindustry": "B2B",
+    "launched_at": 1730430835,
+    "tags": [],
+    "tags_highlighted": [],
+    "top_company": false,
+    "isHiring": true,
+    "nonprofit": false,
+    "batch": "Summer 2025",
+    "status": "Active",
+    "industries": [
+      "B2B"
+    ],
+    "regions": [
+      "United Kingdom",
+      "Europe"
+    ],
+    "stage": "Early",
+    "app_video_public": true,
+    "demo_day_video_public": false,
+    "app_answers": null,
+    "question_answers": false,
+    "url": "https://www.ycombinator.com/companies/autumn",
+    "api": "https://yc-oss.github.io/api/batches/summer-2025/autumn.json"
+  },
+  {
+    "id": 30352,
+    "name": "Monte",
+    "slug": "monte",
+    "former_names": [
+      "Fluidize"
+    ],
+    "small_logo_thumb_url": "https://bookface-images.s3.amazonaws.com/small_logos/213b59f051867cd51ae0008db2962b11e76fd9f3.png",
+    "website": "https://trymonte.ai",
+    "all_locations": "San Francisco, CA, USA",
+    "long_description": "Monte is an applied research lab building products for continual learning and recursive self-improvement for AI agents.",
+    "one_liner": "Continual Learning for Agents",
+    "team_size": 3,
+    "industry": "B2B",
+    "subindustry": "B2B -> Engineering, Product and Design",
+    "launched_at": 1753994250,
+    "tags": [
+      "Artificial Intelligence",
+      "Reinforcement Learning",
+      "B2B",
+      "Infrastructure"
+    ],
+    "tags_highlighted": [],
+    "top_company": false,
+    "isHiring": false,
+    "nonprofit": false,
+    "batch": "Summer 2025",
+    "status": "Active",
+    "industries": [
+      "B2B",
+      "Engineering, Product and Design"
+    ],
+    "regions": [
+      "United States of America",
+      "America / Canada"
+    ],
+    "stage": "Early",
+    "app_video_public": false,
+    "demo_day_video_public": false,
+    "app_answers": null,
+    "question_answers": false,
+    "url": "https://www.ycombinator.com/companies/monte",
+    "api": "https://yc-oss.github.io/api/batches/summer-2025/monte.json"
+  }
+]
