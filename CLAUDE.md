@@ -1,105 +1,82 @@
-# CLAUDE.md — Campaign Brain (TiltIt Outbound)
+# CLAUDE.md — Startup Role Sourcing Kit (Brain File)
 
-> This file directs the agent through the full outbound campaign for **TiltIt**.
-> Apollo builds the lead list (companies first, then decision-makers). Saleshandy runs the sequences.
-> Read the matching strategy doc BEFORE executing any step.
+> Orchestration brain. Claude Code is the runtime. Judgment lives here and in the
+> numbered strategy docs; mechanics live in thin, deterministic clients under `lib/`.
+> **Read the matching strategy doc BEFORE executing any stage.**
+>
+> First session only: read `docs/PROJECT_BRIEF.md` once for full rationale and decisions.
 
-## Product
-**TiltIt** — browser-based tool that turns flat screen recordings into cinematic 3D animated videos. $79 one-time Pro. 70 camera presets, 4K export, runs locally, files never leave the machine. Site: tiltit.video
+## Goal
+Source early-stage, generalist-friendly AI / GTM roles at very new companies
+(roughly <15 people, founded <18 months) and produce ONE hand-finishable,
+personalized founder note per fit — **drafted, never sent.**
 
----
+This is a job-search sourcing tool, not a cold-sales blaster. Low volume, high
+personalization, reputation-sensitive. The early-founder community is small; one
+spammy send burns it. Posture is a feature, not a constraint.
 
 ## Pipeline (run in order)
-
 ```
-[1] SCORE          → Apollo company search → 1-scoring-criteria.md → outputs/companies-scored.csv
-[2] FIND CONTACTS  → Apollo people search at scored companies → verified emails → outputs/contacts.csv
-[3] WRITE COPY     → 3-copy-frameworks.md → personalized sequences → outputs/email-sequences.md
-[4] DEPLOY         → import prospects into Saleshandy sequence → campaign goes live 🚀
+[1] DISCOVER → pull hiring/company signals per source → outputs/companies.csv
+[2] SCORE    → 1-icp-rubric.md → tier each company for fit → outputs/companies-scored.csv
+[3] ENRICH   → 3-enrichment.md → founder + verified email → outputs/contacts.csv
+[4] DRAFT    → 4-note-framework.md + career_ledger.yaml → outputs/notes/<company>.md (DRAFT ONLY)
 ```
+State is files in `outputs/`. Every stage is inspectable — stop and let me review
+between stages before running the next one.
 
----
+## Critical rules
+1. **DRAFT-ONLY** is the default and the only mode until I explicitly say otherwise.
+   No client sends email. `draft_client.py` writes Gmail drafts; it must never send.
+2. **Hard cap** per run. Ask me for the number; default 10 new founder drafts.
+3. **Tier 3 / DQ companies are not contacted.** Scoring decides who gets a draft.
+4. **Keys load from `.env` only.** Never print keys in output, logs, or chat.
+5. **Judgment in markdown** (rubric, frameworks); **mechanics in thin Python**
+   (`lib/*.py` = argparse + requests, no decisions). Don't bury logic in code.
+6. **Read the matching strategy doc before each stage.** Don't improvise a stage.
+7. **Apollo is ENRICHMENT, never discovery.** Do not source companies from Apollo
+   firmographics — that misses the hiring-intent signal, which is the whole point.
+8. **Accuracy over reach.** Ground every note claim in `career_ledger.yaml`. No
+   invented experience, no inflated metrics, no claims past the ledger's ceilings.
 
-## Critical Rules
-1. Never print API keys in output, logs, or chat. Load from `.env`.
-2. **TEST MODE: cap every run at 5 leads** until Manthan flips it off. Apollo `per_page=5`.
-3. **Company list FIRST, then the decision-maker.** Never people-first.
-4. Saleshandy sequences MUST be pre-created in the UI before importing prospects.
-5. Use Python for all API calls + data. Save outputs to `outputs/` as CSV.
-6. Read the matching strategy doc before each step.
+## Strategy docs (read before the matching stage)
+- `docs/PROJECT_BRIEF.md` → full context + rationale (read once at kickoff)
+- `2-sources.md`          → per-source pull instructions + normalized schema (before [1])
+- `1-icp-rubric.md`       → fit scoring + tiers (before [2])
+- `3-enrichment.md`       → founder ID + email validation (before [3])
+- `4-note-framework.md`   → founder-note craft, grounded in the ledger (before [4])
 
----
-
-## [1] SCORE — Build & Tier the Company List (Apollo, company-level)
-
-**Goal:** A tiered list of TiltIt-fit companies.
-
-1. Read `1-scoring-criteria.md`.
-2. Translate TiltIt's ICP into Apollo **company** filters:
-   - `organization_num_employees_ranges`: ["6,15","16,50","51,100"] (TiltIt sweet spot)
-   - industry / keywords: video editing, post-production, content creation, SaaS demo, motion graphics, tutorials
-3. Run Apollo Organization Search (`POST /api/v1/mixed_companies/search`, `per_page=5`).
-4. Score each company 0-100 across the 6 factors, assign Tier 1/2/3, drop DQs.
-5. Output `outputs/companies-scored.csv`.
-
-```bash
-python lib/apollo_client.py --companies --limit 5
+## Folder structure
 ```
-
-## [2] FIND CONTACTS — Decision-Makers at Scored Companies (Apollo, people-level)
-
-**Goal:** One verified decision-maker per company.
-
-1. For each scored company, run Apollo People Search (`POST /api/v1/mixed_people/search`) filtered by:
-   - `person_titles`: ["Founder","CEO","Creative Director","Head of Video","Video Producer","Post Production Manager","Head of Content"]
-   - `contact_email_status`: ["verified"]
-2. Enrich to reveal the email (`POST /api/v1/people/match`).
-3. Output `outputs/contacts.csv` — columns: `first_name,last_name,title,company,domain,employee_count,industry,linkedin_url,email,email_status,tier`
-
-```bash
-python lib/apollo_client.py --contacts --limit 5
-```
-
-## [3] WRITE COPY — Personalized Sequences
-
-Read `3-copy-frameworks.md`. Tier picks the framework:
-- **Tier 1 (75-100)** → Direct Value Prop
-- **Tier 2 (50-74)** → Problem-Agitate-Solve
-- **Tier 3 (25-49)** → Social Proof
-
-Use Saleshandy merge tags. 4-step sequences. Output `outputs/email-sequences.md`.
-
-## [4] DEPLOY — Push to Saleshandy
-
-Read `4-saleshandy-api-docs.md`. List sequences → import prospects from `outputs/contacts.csv` → add sending inbox → activate. Campaign goes live.
-
-```bash
-python lib/saleshandy_client.py --deploy --sequence "<sequenceId>"
+startup-role-sourcing/
+├── CLAUDE.md                ← this file (auto-loaded every session)
+├── 1-icp-rubric.md          ← fit FOR ME: stage/size, generalist, AI/GTM, signal recency
+├── 2-sources.md             ← how to pull each source + the normalized companies.csv schema
+├── 3-enrichment.md          ← founder identification + email-validation rules
+├── 4-note-framework.md      ← founder-note craft rules, grounded in career_ledger.yaml
+├── career_ledger.yaml       ← (already have it) proof-point bank for personalization
+├── docs/
+│   └── PROJECT_BRIEF.md      ← full handoff context (read once at kickoff)
+├── lib/
+│   ├── yc_client.py         ← newest-batch YC company puller          [START HERE]
+│   ├── hn_client.py         ← monthly HN "Who's Hiring" parser
+│   ├── apollo_client.py     ← founder + verified email (or Apollo MCP)
+│   └── draft_client.py      ← Gmail draft-only; NEVER auto-send
+├── outputs/                 ← companies.csv → companies-scored.csv → contacts.csv → notes/
+└── .env                     ← API keys (gitignored, never committed)
 ```
 
----
+## Build order
+Build and prove ONE source end-to-end before adding others.
+1. `lib/yc_client.py` — YC newest-batch puller (highest signal). **Start here.**
+2. `2-sources.md` + `1-icp-rubric.md` — so [1] normalizes and [2] can tier it.
+3. `lib/hn_client.py` — monthly HN "Who's Hiring" parser (second source).
+4. `3-enrichment.md` + reuse my existing email-validation layer.
+5. `lib/draft_client.py` — reuse my existing Gmail OAuth2 draft code; draft-only.
+6. Later: Wellfound / TrueUp / X discovery; n8n scheduling.
 
-## Strategy Documents (numbered in pipeline order)
-- `0-README.md` → overview + tool list
-- `1-scoring-criteria.md` → ICP rubric (read before [1])
-- `2-apollo-api-docs.md` → Apollo lead-list reference (read before [1] and [2])
-- `3-copy-frameworks.md` → email copy rules (read before [3])
-- `4-saleshandy-api-docs.md` → Saleshandy reference (read before [4])
-- `5-FLOW-EXAMPLE.md` → **canonical end-to-end walkthrough with real commands + outputs. Follow this flow.**
-
-## How to run (mirror 5-FLOW-EXAMPLE.md)
-```bash
-python3 lib/apollo_client.py --companies --limit 5 --locations "United States" --min-employees 50
-# Claude scores companies → outputs/companies-scored.csv
-python3 lib/apollo_client.py --contacts --from companies-scored.csv --tier 1 --limit 5
-# Claude writes copy → outputs/email-sequences.md
-python3 lib/saleshandy_client.py --deploy --sequence <SEQ_ID> --step <STEP_ID> --no-activate
-```
-`--no-activate` loads prospects without sending. Drop it (and connect an inbox) to go live.
-
-## Environment
-- API keys in `.env` — `APOLLO_API_KEY` (header `X-Api-Key`), `SALESHANDY_API_KEY`.
-- Load with `python-dotenv`. Log actions to `outputs/pipeline-log.md`.
-
-## Merge Tag Reference (Saleshandy)
-`{{First Name}}`, `{{Last Name}}`, `{{Company}}`, `{{Job Title}}`, `{{Email}}` · Custom: `{{Personalized Line}}`, `{{Service Type}}`, `{{Current Tools}}` · Sender: `{{Sender First Name}}`, `{{Signature}}`
+## What I already own (slot in, don't rebuild)
+- `career_ledger.yaml` — structured proof-point bank.
+- Networking pipeline — SMTP/format email validation + Gmail OAuth2 draft layer.
+- Apollo — connected; use for enrichment only.
+- Resume-tailoring engine — embedding-matched proof-point selection to reuse in [4].

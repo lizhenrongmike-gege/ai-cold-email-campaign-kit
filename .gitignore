@@ -1,7 +1,9 @@
 .env
-outputs/*.csv
-outputs/*.md
+outputs/**
 !outputs/.gitkeep
+GTM.docx
+career_profile.yaml
 __pycache__/
 *.pyc
 .DS_Store
+.pytest_cache/
