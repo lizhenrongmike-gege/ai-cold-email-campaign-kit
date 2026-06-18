@@ -5,6 +5,12 @@
 > **Read the matching strategy doc BEFORE executing any stage.**
 >
 > First session only: read `docs/PROJECT_BRIEF.md` once for full rationale and decisions.
+>
+> **⚠ Continuing the build / new agent → read `HANDOFF.md` first.** This file predates the
+> v2 refactor and is partially stale on names (e.g. `lib/yc_client.py` is now
+> `lib/sources/yc.py`; `1-icp-rubric.md`/`2-sources.md` are now `1-sources.md` +
+> `2-filtering.md`). Where it disagrees with `HANDOFF.md` or
+> `docs/superpowers/specs/2026-06-15-startup-role-sourcing-design.md` (v2), those win.
 
 ## Goal
 Source early-stage, generalist-friendly AI / GTM roles at very new companies
