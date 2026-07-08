@@ -1,0 +1,97 @@
+"""Stage 4 draft engine — deterministic brief assembly + artifact selection.
+
+The contact contract (ContactRecord / worklist columns) equals the Stage-3 `contacts.csv` output,
+with field names aligned to the Apollo people export. The LLM writing call lives in
+lib/llm/draft.py; the draft-only writer in lib/draft_client.py.
+"""
+import csv
+import re
+from dataclasses import dataclass, fields
+
+WORKLIST_COLUMNS = [
+    # from the signal
+    "company", "domain", "role_title", "apply_url", "track", "fit_label", "dedupe_key",
+    # company context (Apify; funding from Apollo)
+    "what_they_build", "team_size", "batch", "recent_hook", "hook_source_url",
+    "latest_funding", "last_raised_at",
+    # person (Apollo reveal)
+    "first_name", "last_name", "person_title", "is_founder", "email", "email_status",
+    "email_catchall", "person_linkedin", "apollo_contact_id",
+]
+
+
+@dataclass
+class ContactRecord:
+    company: str = ""
+    domain: str = ""
+    role_title: str = ""
+    apply_url: str = ""
+    track: str = ""
+    fit_label: str = ""
+    dedupe_key: str = ""
+    what_they_build: str = ""
+    team_size: str = ""
+    batch: str = ""
+    recent_hook: str = ""
+    hook_source_url: str = ""
+    latest_funding: str = ""
+    last_raised_at: str = ""
+    first_name: str = ""
+    last_name: str = ""
+    person_title: str = ""
+    is_founder: str = ""
+    email: str = ""
+    email_status: str = ""
+    email_catchall: str = ""
+    person_linkedin: str = ""
+    apollo_contact_id: str = ""
+
+
+def load_worklist(path):
+    names = {f.name for f in fields(ContactRecord)}
+    with open(path, newline="") as f:
+        return [ContactRecord(**{k: (row.get(k) or "") for k in names}) for row in csv.DictReader(f)]
+
+
+def _tokens(text):
+    return {t for t in re.split(r"[^a-z0-9]+", (text or "").lower()) if len(t) > 2}
+
+
+def select_artifact(profile, track, role_title, extra_keywords):
+    """Deterministic top-1 by keyword overlap. Enforces the one-link rule."""
+    arts = profile.artifacts(track)
+    if not arts:
+        raise ValueError(f"No artifacts in career_profile.yaml for track '{track}'")
+    want = _tokens(role_title) | {k.lower() for k in extra_keywords}
+    return max(arts, key=lambda a: len(want & {k.lower() for k in a.keywords}))
+
+
+def build_brief(record, profile, artifact):
+    r = record
+    hook = r.recent_hook.strip() or r.what_they_build.strip()
+    hook_src = f" [source: {r.hook_source_url}]" if r.hook_source_url else ""
+    founder = "yes" if r.is_founder.strip().lower() in ("y", "yes", "true") else "no"
+    funding = f", funding {r.latest_funding}" if r.latest_funding else ""
+    raised = f" ({r.last_raised_at})" if r.last_raised_at else ""
+    lines = [
+        f"TRACK: {r.track}",
+        f"ROLE: {r.role_title} @ {r.company}",
+        f"PERSON: {r.first_name} {r.last_name} ({r.person_title}); founder={founder}",
+        f"COMPANY — what they build: {r.what_they_build}",
+        f"COMPANY — stage: team {r.team_size}, batch {r.batch}{funding}{raised}",
+        f"COMPANY — recent hook: {hook}{hook_src}",
+        f"MY SUMMARY ({r.track}): {profile.summary(r.track)}",
+        "MY PROOF POINTS (ground every claim in these; never exceed):",
+    ]
+    for b in profile.bullets(r.track):
+        metric = f" ({b.metric})" if b.metric else ""
+        methods = f" [methods: {', '.join(b.methods)}]" if b.methods else ""
+        lines.append(f"  - {b.claim}{metric}{methods}")
+    lines.append(
+        f"MY ARTIFACT (link exactly this one): {artifact.name} — {artifact.one_line}"
+        f" — {artifact.outcome} — {artifact.url}"
+    )
+    lines.append("CEILINGS (never exceed):")
+    for c in profile.ceilings:
+        lines.append(f"  - {c}")
+    return "\n".join(lines)
