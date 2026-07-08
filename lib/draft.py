@@ -1,11 +1,13 @@
-"""Stage 4 draft engine — deterministic brief assembly + artifact selection.
+"""Stage 4 draft engine — deterministic brief assembly.
 
 The contact contract (ContactRecord / worklist columns) equals the Stage-3 `contacts.csv` output,
 with field names aligned to the Apollo people export. The LLM writing call lives in
 lib/llm/draft.py; the draft-only writer in lib/draft_client.py.
+
+The brief lists all of a track's artifacts and lets the model link the one that best supports the
+proof it leads with, so the link and the proof always describe the same project.
 """
 import csv
-import re
 from dataclasses import dataclass, fields
 
 WORKLIST_COLUMNS = [
@@ -53,20 +55,7 @@ def load_worklist(path):
         return [ContactRecord(**{k: (row.get(k) or "") for k in names}) for row in csv.DictReader(f)]
 
 
-def _tokens(text):
-    return {t for t in re.split(r"[^a-z0-9]+", (text or "").lower()) if len(t) > 2}
-
-
-def select_artifact(profile, track, role_title, extra_keywords):
-    """Deterministic top-1 by keyword overlap. Enforces the one-link rule."""
-    arts = profile.artifacts(track)
-    if not arts:
-        raise ValueError(f"No artifacts in career_profile.yaml for track '{track}'")
-    want = _tokens(role_title) | {k.lower() for k in extra_keywords}
-    return max(arts, key=lambda a: len(want & {k.lower() for k in a.keywords}))
-
-
-def build_brief(record, profile, artifact):
+def build_brief(record, profile):
     r = record
     hook = r.recent_hook.strip() or r.what_they_build.strip()
     hook_src = f" [source: {r.hook_source_url}]" if r.hook_source_url else ""
@@ -87,10 +76,12 @@ def build_brief(record, profile, artifact):
         metric = f" ({b.metric})" if b.metric else ""
         methods = f" [methods: {', '.join(b.methods)}]" if b.methods else ""
         lines.append(f"  - {b.claim}{metric}{methods}")
-    lines.append(
-        f"MY ARTIFACT (link exactly this one): {artifact.name} — {artifact.one_line}"
-        f" — {artifact.outcome} — {artifact.url}"
-    )
+    arts = profile.artifacts(r.track)
+    if not arts:
+        raise ValueError(f"No artifacts in career_profile.yaml for track '{r.track}'")
+    lines.append("MY ARTIFACTS (link exactly ONE — the one that best supports the proof you lead with):")
+    for a in arts:
+        lines.append(f"  - {a.name} — {a.one_line} — {a.outcome} — {a.url}")
     lines.append("CEILINGS (never exceed):")
     for c in profile.ceilings:
         lines.append(f"  - {c}")
@@ -108,9 +99,7 @@ def run_draft(worklist_path, profile_path, framework_path, out_dir, cap=25, gene
     records = load_worklist(worklist_path)[:cap]
     out_paths = []
     for r in records:
-        keywords = (r.what_they_build + " " + r.recent_hook).split()
-        artifact = select_artifact(profile, r.track, r.role_title, keywords)
-        brief = build_brief(r, profile, artifact)
+        brief = build_brief(r, profile)
         note = generate(framework, brief)
         path = write_note(
             out_dir, r.track, r.company, note["subject"], note["body"],
