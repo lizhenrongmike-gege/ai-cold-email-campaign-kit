@@ -1,0 +1,31 @@
+professional_summaries:
+  ai_eng: "Early-career AI/agent engineer who ships end-to-end LLM features."
+  gtm_eng: "Growth-systems generalist who builds GTM tooling."
+tracks:
+  ai_eng:
+    bullets:
+      - claim: "Built an agent that automates support triage"
+        metric: "cut handle time 30%"
+        methods: ["LLM", "tool-use", "eval harness"]
+        keywords: ["agent", "llm", "eval", "support"]
+    artifacts:
+      - name: "AgentTriage"
+        one_line: "An LLM agent that triages inbound support tickets"
+        outcome: "used on 5k+ real tickets"
+        url: "https://github.com/example/agenttriage"
+        keywords: ["agent", "llm", "support", "eval"]
+  gtm_eng:
+    bullets:
+      - claim: "Built a lead-scoring pipeline"
+        metric: "2x reply rate"
+        methods: ["python", "enrichment"]
+        keywords: ["growth", "gtm", "scoring"]
+    artifacts:
+      - name: "LeadRank"
+        one_line: "A deterministic lead-scoring pipeline"
+        outcome: "ran on 20k leads"
+        url: "https://github.com/example/leadrank"
+        keywords: ["growth", "gtm", "scoring"]
+ceilings:
+  - "No experience claim beyond what the resume states."
+  - "No metric above those listed here."
