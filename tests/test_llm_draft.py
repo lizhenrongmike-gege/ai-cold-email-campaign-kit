@@ -3,7 +3,8 @@ from lib.llm.draft import generate_note
 
 class _Block:
     type = "text"
-    text = '{"subject": "New-grad AI engineer interested in Founding Engineer @ Autosana", "body": "Hi Jason,\\n..."}'
+    # fenced JSON — exercises robust extraction
+    text = '```json\n{"subject": "New-grad AI engineer interested in Founding Engineer @ Autosana", "body": "Hi Jason,\\n..."}\n```'
 
 
 class _Resp:
@@ -27,7 +28,7 @@ class _FakeClient:
         return _FakeClient._Messages(self)
 
 
-def test_generate_note_returns_subject_and_body():
+def test_generate_note_parses_subject_and_body_even_with_fences():
     client = _FakeClient()
     out = generate_note("FRAMEWORK TEXT", "BRIEF TEXT", client=client)
     assert out["subject"].startswith("New-grad AI engineer")
@@ -41,5 +42,6 @@ def test_generate_note_uses_opus_caches_framework_and_sends_brief():
     assert call["model"] == "claude-opus-4-8"
     assert call["system"][0]["text"] == "FRAMEWORK TEXT"
     assert call["system"][0]["cache_control"] == {"type": "ephemeral"}
+    assert "json" in call["system"][1]["text"].lower()   # JSON-only reinforcement
     assert call["messages"][0]["content"] == "BRIEF TEXT"
-    assert call["output_config"]["format"]["type"] == "json_schema"
+    assert "output_config" not in call                    # dropped for SDK compatibility
