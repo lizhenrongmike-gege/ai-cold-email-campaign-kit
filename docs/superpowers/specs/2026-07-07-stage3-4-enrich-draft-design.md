@@ -77,12 +77,12 @@ targeted `web_fetch`es** (homepage + latest post) — never a full crawl. A **Ha
   `apollo_client` only after** the pipeline runs end-to-end and the generated email quality is good
   enough to justify the spend (money on the Apollo plan, effort on the client). Either way:
   **enrichment-only — no discovery via Apollo, no sending.**
-- **⚠ Free plan blocks the Apollo people API (probed 2026-07-07).** Both `apollo_people_match`
-  (reveal) and `apollo_mixed_people_api_search` return `API_INACCESSIBLE` on the free plan — the
-  entire people surface requires the paid plan. **Automated Apollo enrichment cannot be tested
-  without buying.** So the prove-it phase sources 1–2 contacts **manually** (Apollo free web-app UI
-  / LinkedIn / a known founder email) to validate draft quality; automated Stage-3 enrichment via
-  MCP is a **post-purchase** build. (No credits were spent on the probe — calls errored before match.)
+- **⚠ Free plan blocks the Apollo *API*, but the *web app* allows manual reveals (probed
+  2026-07-08).** Both `apollo_people_match` and `apollo_mixed_people_api_search` return
+  `API_INACCESSIBLE` on the free plan — so **automated** enrichment needs the paid plan. But the
+  free **web app** (75 credits shown) reveals contacts and exports them. So the prove-it phase
+  sources real, Apollo-verified contacts via **web-app reveal → CSV export → map to `contacts.csv`**;
+  automated Stage-3 enrichment via the API is the **post-purchase** build. Same contract either way.
 - During the MCP phase, the **deterministic** parts stay in code (`lib/enrich.py`): the size-aware
   person-selection rule, the reveal-eligibility gate (`enrich`-only), and `contacts.csv` assembly.
   The agent calls Apollo MCP for search/reveal and hands results to those functions. The thin-client
@@ -176,9 +176,16 @@ a sent thread that gains a reply → `replied=true`) is deferred. Ingestion = re
 
 ## 6. Output schemas
 
-- **`contacts.csv`** — `first_name, last_name, title, is_founder, person_linkedin, email,
-  email_status, company, domain, dedupe_key, track, fit_label, what_they_build, recent_hook,
-  hook_source_url, stage_signal, problem_hypothesis`.
+- **`contacts.csv`** — the single contact contract: **Stage-4 input == Stage-3 output**. Field
+  names align to the Apollo people export (probed 2026-07-08) so mapping is a rename. ~22 fields:
+  - *from the signal:* `company, domain, role_title, apply_url, track, fit_label, dedupe_key`
+  - *company context (Apify; funding from Apollo):* `what_they_build, team_size, batch, recent_hook,
+    hook_source_url, latest_funding, last_raised_at`
+  - *person (Apollo reveal):* `first_name, last_name, person_title, is_founder, email, email_status`
+    (`Verified`/`Likely`/`Unavailable`), `email_catchall` (`Not Catch-all`/`Catch-all`),
+    `person_linkedin, apollo_contact_id`.
+  - Apollo export → this contract drops ~50 unused columns (phones, industry/NAICS, technologies,
+    revenue, address, social, Apollo's own send-tracking, secondary/tertiary email).
 - **`draft-worklist.csv`** — one row per person (higher-fit track): identity + email + track +
   fit_label + the fields the brief needs.
 - **`career_profile.yaml`** — §4.1.
@@ -245,10 +252,10 @@ gitignored.
 
 ## 11. Open items (non-blocking)
 
-- **Apollo coverage of tiny YC founders** — the API probe (2026-07-07) was blocked by the free plan,
-  so coverage is still unconfirmed. Before committing $59: spot-check a couple of founders in the
-  Apollo **web app** (free UI usually allows a few manual reveals), or accept the risk (YC founders
-  are generally in Apollo — they're public via LinkedIn/press).
+- **Apollo coverage of tiny YC founders (probed 2026-07-08, web app):** 14.ai (3 ppl) → **miss**;
+  Sixtyfour (~10 ppl) → **hit**, `saarth@sixtyfour.ai`, `Verified` + `Not Catch-all`. Read: Apollo
+  covers small-but-established startups, misses the very tiniest (sub-~5). Stage 3 needs a
+  **skip-or-manual fallback** for the tiniest founder-led cos; not a blocker.
 - **`ai_eng` professional summary** — authored during `parse_resume`.
 - **Anchor backfill** — continues as real runs come in.
 - **Deferred Stage-1/2 refinements (recorded so they aren't lost; current output is "valid enough"
