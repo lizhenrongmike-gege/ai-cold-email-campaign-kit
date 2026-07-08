@@ -95,3 +95,43 @@ def build_brief(record, profile, artifact):
     for c in profile.ceilings:
         lines.append(f"  - {c}")
     return "\n".join(lines)
+
+
+def run_draft(worklist_path, profile_path, framework_path, out_dir, cap=25, generate=None):
+    """Assemble each brief, generate the note, write a draft file. Draft-only, capped."""
+    from lib.profile import load_profile
+    from lib.draft_client import write_note
+    if generate is None:
+        from lib.llm.draft import generate_note as generate
+    profile = load_profile(profile_path)
+    framework = open(framework_path).read()
+    records = load_worklist(worklist_path)[:cap]
+    out_paths = []
+    for r in records:
+        keywords = (r.what_they_build + " " + r.recent_hook).split()
+        artifact = select_artifact(profile, r.track, r.role_title, keywords)
+        brief = build_brief(r, profile, artifact)
+        note = generate(framework, brief)
+        path = write_note(
+            out_dir, r.track, r.company, note["subject"], note["body"],
+            {"to": r.email, "email_confidence": r.email_status,
+             "role": f"{r.role_title} @ {r.company}"},
+        )
+        out_paths.append(path)
+    return out_paths
+
+
+if __name__ == "__main__":
+    import argparse
+    from pathlib import Path
+    ap = argparse.ArgumentParser(
+        description="Stage 4 DRAFT: worklist -> outputs/<track>/notes/*.md (draft-only)"
+    )
+    ap.add_argument("--worklist", required=True, help="CSV of contacts (contacts.csv contract)")
+    ap.add_argument("--profile", default="career_profile.yaml")
+    ap.add_argument("--framework", default="4-note-framework.md")
+    ap.add_argument("--out-dir", default=str(Path(__file__).resolve().parent.parent / "outputs"))
+    ap.add_argument("--cap", type=int, default=25)
+    args = ap.parse_args()
+    paths = run_draft(args.worklist, args.profile, args.framework, args.out_dir, cap=args.cap)
+    print(f"[4] DRAFT: wrote {len(paths)} draft note(s) -> {args.out_dir}/<track>/notes/ [DRAFT ONLY]")
