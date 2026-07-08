@@ -5,16 +5,35 @@ growth-adjacent). Run per `--track`. Output: `outputs/<track>/signals-filtered.c
 with `track, kept, cut_reason, fit_label, matched_anchor, fit_reason`; rejects →
 `outputs/rejected.csv`. Enrich + draft top-down `strong → possible → edge` to the cap.
 
+Mechanics:
+```bash
+python3 -m lib.filtering --track ai_eng
+python3 -m lib.filtering --track gtm_eng
+```
+
+The script is deterministic only. It writes signal fields plus:
+`track, kept, cut_reason, layer1_action, layer1_label, layer1_reason, fit_label,
+matched_anchor, fit_reason, evidence_level, outreach_readiness, why_now, why_me,
+artifact_angle, missing_evidence, next_action`.
+
+Agent-owned columns start blank where judgment is required. Fill `fit_label`,
+`matched_anchor`, `fit_reason`, `why_now`, `why_me`, `artifact_angle`, and
+`missing_evidence` by applying this document in-session. Promote
+`outreach_readiness` from `agent_review` to `enrich` / `draft_ready` only when the
+role is concrete enough to justify resume + artifact outreach.
+
 **Dominant axis (everywhere):** weight **core-function fit to my actual strengths**
 (AI/agent-eng primary; GTM growth-systems secondary) most heavily — strong peripheral
 signals (stage, visa, remote) don't rescue a core mismatch.
 
-## Layer 1 — deterministic scripts (`lib/filters/`, JobSpy postings only)
+## Layer 1 — deterministic scripts (`lib/filters/`, role-level postings only)
 
-Built in Plan 4. On a posting's `title`+`description`: reject hard ceilings
+Built after the first role-level source lands. Applies to any `signal_type=job_posting`
+row with `title`+`description` — first Apify YC Jobs, later JobSpy. Reject hard ceilings
 (`floor ≥ 3 yrs required`, clean-senior titles), demote near-ceilings / `Manager` /
 `Lead`-as-seniority (protect "lead generation"), boost early-career terms, sort
-boost→neutral→demote. **YC signals have no `description` and bypass Layer 1.**
+boost→neutral→demote. **YC company-listing signals** (`source=yc`,
+`signal_type=yc_batch_listing`) have no role text and bypass Layer 1.
 
 ## Layer 2 — anchor classification (this doc, in-session agent)
 
@@ -63,3 +82,16 @@ YC `yc_batch_listing` signals are companies, not roles. Classify by company prof
 - **location:** prefer SF Bay (`all_locations`) or plausibly remote-friendly.
 - Same dominant axis: would this company plausibly hire someone whose core strength is
   AI/agent-eng (or GTM growth-systems)?
+- Default posture: `company_only` evidence normally means `research_more`, not
+  `draft_ready`. A YC company listing becomes outreach-ready only if the agent finds a
+  specific artifact hook or another source confirms explicit role-level hiring.
+
+## YC job-posting fit (Apify YC Jobs)
+
+Apify YC Jobs rows are real `job_posting` signals with title, full description, location,
+experience/visa metadata, founders, and apply URL. Treat them like normal role-level
+postings:
+- Run Layer 1 once built.
+- Then compare survivors to the track anchors above.
+- These rows may become `enrich` / `draft_ready` if the role fit is strong enough and
+  the note can point to a concrete resume + artifact angle.

@@ -25,12 +25,39 @@ idempotent — each run surfaces only what's new.
 `dedupe_key` is **source-aware**: job postings → normalized `company` + normalized
 `title`; company-level signals (YC) → `domain`, fallback normalized company name.
 
-## YC adapter (`lib/sources/yc.py`) — via `yc-oss/api`
+## YC Jobs adapter (`lib/sources/apify_yc_jobs.py`) — via Apify
 
-Reads `yc-oss/api`, a maintained static-JSON mirror of YC's directory on GitHub Pages:
-**no auth, no key, no rate limits, updated daily.** Emits `yc_batch_listing` signals
-(company-level; `title` empty — YC has no role text, but `long_description` and
-`all_locations` are populated, and `isHiring` flags real intent).
+Primary YC source for role-level hiring intent. Runs the maintained Apify Actor
+`parsebird/yc-jobs-scraper`, which pulls YC Work at a Startup job postings and returns
+job-centric data: `title`, full `description`, role/category, location, compensation,
+experience/visa fields, founder data, company metadata, and apply URL. Emits
+`job_posting` signals with `source=apify_yc_jobs`.
+
+This is the YC source to use when the goal is to decide whether a role is strong enough
+for resume + artifact outreach. It carries enough information for Stage [2] filtering;
+the company-directory source below usually does not.
+
+Requires `APIFY_API_TOKEN` in `.env`.
+
+```bash
+python3 -m lib.sources.apify_yc_jobs --track ai_eng --location remote --limit 25
+python3 -m lib.sources.apify_yc_jobs --role software-engineer --location san-francisco --limit 25
+python3 -m lib.sources.apify_yc_jobs --track gtm_eng --location remote --limit 25
+```
+
+- `--track ai_eng` defaults to Apify role `software-engineer`.
+- `--track gtm_eng` defaults to Apify role `sales`; override with `--role`
+  for `marketing`, `operations`, or another supported Apify role.
+- The adapter is a thin source wrapper; it does not score or classify jobs.
+- Dedupe is the standard job-posting key: normalized company + normalized title.
+
+## YC company-listing adapter (`lib/sources/yc.py`) — via `yc-oss/api`
+
+Secondary scout source. Reads `yc-oss/api`, a maintained static-JSON mirror of YC's
+directory on GitHub Pages: **no auth, no key, no rate limits, updated daily.** Emits
+`yc_batch_listing` signals (company-level; `title` empty — YC has no role text, but
+`long_description` and `all_locations` are populated, and `isHiring` can indicate
+general hiring intent).
 
 ```bash
 python3 -m lib.sources.yc --batch summer-2025 --max-team-size 15 --limit 50
@@ -41,11 +68,14 @@ python3 -m lib.sources.yc --batch summer-2025 --hiring-only --max-team-size 15
   `https://yc-oss.github.io/api/` (e.g. `winter-2026`, `spring-2026`). The thin client
   never guesses it.
 - **`--hiring-only`** filters to `isHiring=true` — stronger hiring intent than a bare
-  batch listing.
+  batch listing, but still weaker than a role-level job posting.
 - **`--max-team-size`** (default 15) filters client-side to small teams.
 - Endpoints: `…/batches/<slug>.json`, `…/companies/hiring.json`, `…/companies/all.json`.
   Founders/open-jobs are not in the batch file (a per-company `api` URL has more) —
   deferred.
+- Treat these rows as `company_only` scout signals by default. They should usually lead
+  to `research_more`, not immediate contact enrichment or drafting, unless another source
+  confirms explicit hiring or the agent finds a specific artifact hook.
 
 ## Later adapters
 

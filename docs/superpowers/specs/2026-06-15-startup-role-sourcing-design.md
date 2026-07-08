@@ -27,7 +27,7 @@ Both fan into one normalized record.
 | 2 | Grain / naming | The **hiring signal** (often a job posting). Discovery output is `outputs/signals.csv`. Downstream is per-track. |
 | 3 | Dedupe key | **Source-aware:** job postings → normalized `company` + normalized `title` (collapse the same role across boards); company-level signals (YC) → domain, fallback normalized name. |
 | 4 | State / dedupe persistence | **Shared seen-store** `outputs/seen.csv` keyed by `dedupe_key`. Discovery **appends** new rows, never clobbers. |
-| 5 | First adapters | **YC, then HN.** JobSpy later (it's where the filter earns its keep). |
+| 5 | First adapters | **YC role-level jobs via Apify, YC company scout via yc-oss, then HN.** JobSpy later for broad board coverage. |
 | 6 | Apollo | **Thin `apollo_client.py`, enrichment-only.** Target = person-in-charge (hiring manager / founder). |
 | 7 | Personalization source | Parse `GTM.docx` (a curated distillation, not a raw résumé) → `career_profile.yaml`, **once**. Resume bullets are the **ceiling**. |
 | 8 | Agent model | **Agent-agnostic, no LLM API.** Mechanics = deterministic scripts (any coding agent runs them free). Judgment = tool-neutral markdown a **signed-in coding agent** (Codex, Claude Code, …) applies in-session. `AGENTS.md` + `CLAUDE.md` are thin pointers. |
@@ -107,7 +107,7 @@ run_discovery(adapter, query):
 ```
 [1] DISCOVER  adapter(s) → HiringSignal[] → dedupe vs seen → outputs/signals.csv
 [2] FILTER    per --track:
-              Layer 1 (lib/filters/, scripts, JobSpy postings only): reject/demote/boost → sort
+              Layer 1 (lib/filters/, scripts, role-level postings only): reject/demote/boost → sort
               Layer 2 (2-filtering.md anchors, in-session agent): track/location/soft-ceiling + fit_label
               → outputs/<track>/signals-filtered.csv   (rejects → outputs/rejected.csv)
 [3] ENRICH    Apollo thin client: person-in-charge + verified email → outputs/<track>/contacts.csv
@@ -122,7 +122,7 @@ run_discovery(adapter, query):
 
 ## 6. The two-layer filter
 
-### Layer 1 — deterministic scripts (`lib/filters/`, no API, JobSpy postings only; YC bypasses)
+### Layer 1 — deterministic scripts (`lib/filters/`, no API, role-level postings only)
 
 Operates on `title` + `description`.
 - **Parse** the years *floor* + framing (required vs preferred; default required when a floor is stated in a quals list with no qualifier). `"new grad to 3 years"` → floor 0.
@@ -131,6 +131,8 @@ Operates on `title` + `description`.
 - **BOOST** (front): early-career terms (`new grad(uate)`, `recent grad`, `entry level`, `early career`, `0-1/0-2/1-2 years`, `no experience required`, `university/college grad`, `junior`, `associate`, `students welcome`).
 - **NEUTRAL**: everything else; unparseable / no-years → neutral (never reject on ambiguity).
 - **Precedence:** reject → boost → demote → neutral. **Sort:** boost → neutral → demote.
+- Applies to `signal_type=job_posting` rows such as `apify_yc_jobs` and later JobSpy.
+  Company-only YC scout rows bypass Layer 1.
 
 ### Layer 2 — anchor classification (`2-filtering.md`, in-session agent, no API)
 
@@ -149,11 +151,17 @@ The agent-facing instruction is the whole prompt (~4 lines): *"For each survivor
 
 | Adapter | Access | Grain | Status |
 |---------|--------|-------|--------|
-| `lib/sources/yc.py` | Public Algolia index, no auth | company | **first** |
+| `lib/sources/apify_yc_jobs.py` | Maintained Apify Actor `parsebird/yc-jobs-scraper` | job posting | **primary YC source** |
+| `lib/sources/yc.py` | `yc-oss/api`, no auth | company | **secondary scout source** |
 | `lib/sources/hn.py` | HN Firebase / Algolia API, no auth | posting (free-text) | second |
 | `lib/sources/jobspy.py` | `python-jobspy` (live scrape) — **Indeed + Google + ZipRecruiter first** (no proxies); LinkedIn later (ToS-gray, rate-limited, needs proxies) | posting | with the filter |
 
 JobSpy is a live scraper (per-query ~1k/board cap, rate limits) — not a stored index. The filter (§6) is what makes its breadth usable.
+
+YC company listings are deliberately lower confidence than YC job postings. They are
+useful as scout signals and company context, but they normally should not become
+outreach-ready unless another source confirms role-level demand or the agent finds a
+specific resume/artifact hook.
 
 ---
 
@@ -193,10 +201,11 @@ JobSpy is a live scraper (per-query ~1k/board cap, rate limits) — not a stored
 
 ## 11. Build order (prove one path end-to-end first)
 
-1. **Plan 1 — Foundation + YC discovery:** `contract.py`, `discovery.py` (shared seen-store), `lib/sources/yc.py`, `1-sources.md`, `2-filtering.md` (YC company-level criteria; Layer-2 anchors stubbed). Deliverable: deduped `signals.csv` from newest YC batch, classifiable.
-2. **Plan 2 — Enrichment + drafting:** `apollo_client.py` (enrichment-only), `career_profile.yaml`, `4-note-framework.md`, `draft_client.py`. Completes YC→draft end-to-end (ai_eng + gtm_eng + per-person reconcile).
-3. **Plan 3 — HN adapter:** `lib/sources/hn.py` (fan-in / dedupe across sources).
-4. **Plan 4 — JobSpy adapter + the filter:** `lib/sources/jobspy.py`, `lib/filters/` (Layer 1), Layer-2 anchors populated with real JDs. This is where the breadth thesis + precise filter go live.
+1. **Plan 1 — Foundation + YC discovery:** `contract.py`, `discovery.py` (shared seen-store), `lib/sources/yc.py`, `lib/sources/apify_yc_jobs.py`, `1-sources.md`, `2-filtering.md`. Deliverable: deduped `signals.csv` from YC job postings plus optional company scout rows.
+2. **Plan 2 — Filtering:** `lib/filtering.py`, `lib/filters/` (Layer 1 for role-level postings), Layer-2 scaffold columns. Mechanics are deterministic; final fit classification remains in-session agent judgment before enrichment.
+3. **Plan 3 — Enrichment + drafting:** `apollo_client.py` (enrichment-only), `career_profile.yaml`, `4-note-framework.md`, `draft_client.py`. Completes YC job→draft end-to-end (ai_eng + gtm_eng + per-person reconcile).
+4. **Plan 4 — HN adapter:** `lib/sources/hn.py` (fan-in / dedupe across sources).
+5. **Plan 5 — JobSpy adapter + broader filter calibration:** `lib/sources/jobspy.py`, Layer-2 anchors populated with real board JDs. This is where the breadth thesis + precise filter go live.
 
 ---
 
