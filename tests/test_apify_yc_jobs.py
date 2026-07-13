@@ -151,7 +151,7 @@ def test_run_actor_uses_apify_actor_id_and_keeps_token_out_of_url(monkeypatch):
         })
         return Response()
 
-    monkeypatch.setattr("lib.sources.apify_yc_jobs.requests.post", fake_post)
+    monkeypatch.setattr("lib.sources._apify.requests.post", fake_post)
 
     adapter = ApifyYCJobsAdapter(token="secret-token")
     rows = adapter._run_actor({"maxResults": 1})

@@ -15,16 +15,15 @@ import argparse
 import os
 from datetime import date
 
-import requests
 from dotenv import load_dotenv
 
 from lib.contract import HiringSignal, DiscoveryQuery, registrable_domain
 from lib.discovery import run_discovery
+from lib.sources._apify import run_actor
 
 load_dotenv()
 
 APIFY_ACTOR_ID = "parsebird~yc-jobs-scraper"
-APIFY_BASE = "https://api.apify.com/v2"
 TRACK_DEFAULT_ROLE = {
     "ai_eng": "software-engineer",
     "gtm_eng": "sales",
@@ -123,26 +122,7 @@ class ApifyYCJobsAdapter:
         )
 
     def _run_actor(self, run_input):
-        if not self.token:
-            raise RuntimeError("APIFY_API_TOKEN missing. Add it to .env.")
-        url = f"{APIFY_BASE}/acts/{self.actor_id}/run-sync-get-dataset-items"
-        r = requests.post(
-            url,
-            params={"clean": "true"},
-            headers={"Authorization": f"Bearer {self.token}"},
-            json=run_input,
-            timeout=180,
-        )
-        try:
-            r.raise_for_status()
-        except requests.HTTPError as e:
-            status = e.response.status_code if e.response is not None else "unknown"
-            detail = e.response.text[:300] if e.response is not None else str(e)
-            raise RuntimeError(f"Apify actor run failed: HTTP {status}: {detail}") from None
-        data = r.json()
-        if isinstance(data, list):
-            return data
-        return data.get("items", [])
+        return run_actor(self.actor_id, run_input, self.token)
 
     def fetch(self, query):
         limit = self.max_results or getattr(query, "limit", 100)
