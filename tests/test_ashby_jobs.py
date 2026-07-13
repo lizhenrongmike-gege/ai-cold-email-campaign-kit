@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 from lib.contract import compute_dedupe_key
 from lib.sources.ashby_jobs import (
-    AshbyJobsAdapter, build_keyword, _published_after,
+    AshbyJobsAdapter, build_keyword,
     TRACK_DEFAULT_KEYWORD, BROAD_SUFFIX,
 )
 
@@ -66,16 +66,6 @@ def test_normalize_remote_true_and_apply_url_fallback():
     signal = AshbyJobsAdapter.normalize(_job(isRemote=True, jobUrl=""), "ramp", "2026-07-13")
     assert signal.is_remote == "true"
     assert signal.signal_url.endswith("/application")
-
-
-# --- recency helper ---
-
-def test_published_after():
-    cutoff = datetime.now(timezone.utc) - timedelta(days=7)
-    assert _published_after(_iso_days_ago(1), cutoff) is True
-    assert _published_after(_iso_days_ago(30), cutoff) is False
-    assert _published_after("", cutoff) is False
-    assert _published_after("not-a-date", cutoff) is False
 
 
 # --- keyword resolution ---

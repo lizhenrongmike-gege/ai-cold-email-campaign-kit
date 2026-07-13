@@ -19,6 +19,7 @@ from dotenv import load_dotenv
 
 from lib.contract import HiringSignal, DiscoveryQuery
 from lib.discovery import run_discovery
+from lib.filters.recency import published_after
 from lib.sources.ashby_slugs import load_slugs
 
 load_dotenv()
@@ -54,19 +55,6 @@ def _str(value):
 
 def _date_prefix(value):
     return _str(value)[:10] if value else ""
-
-
-def _published_after(published_at, cutoff):
-    """True if the ISO publishedAt is >= cutoff (tz-aware). Missing/unparseable -> False."""
-    if not published_at:
-        return False
-    try:
-        dt = datetime.fromisoformat(published_at.replace("Z", "+00:00"))
-    except ValueError:
-        return False
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
-    return dt >= cutoff
 
 
 def build_keyword(track, title, broad):
@@ -155,7 +143,7 @@ class AshbyJobsAdapter:
             for rec in jobs:
                 if not rec.get("isListed", True):
                     continue
-                if not _published_after(_str(rec.get("publishedAt")), cutoff):
+                if not published_after(_str(rec.get("publishedAt")), cutoff):
                     continue
                 if self.pattern and not self.pattern.search(_str(rec.get("title"))):
                     continue
