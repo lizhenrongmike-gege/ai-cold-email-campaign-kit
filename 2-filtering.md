@@ -36,19 +36,22 @@ boost→neutral→demote. **YC company-listing signals** (`source=yc`,
 `signal_type=yc_batch_listing`) have no role text and bypass Layer 1.
 
 > **Ashby rows** carry no structured experience metadata — the experience floor lives in
-> the description prose. Layer 1 only treats a `N years` mention as a floor when it sits
-> near experience context (so "founded 3 years ago" is not a false reject). Internships
-> are boosted.
+> the description prose. Layer 1 treats `N+`/`N–M` year mentions as a floor on sight
+> (e.g. "7+ years in Revenue Ops"); a bare `N years` counts only near experience context,
+> and "N years ago/old" never does (so "founded 3 years ago" is not a false reject).
+> Internships are boosted.
 
 ## Layer 2 — anchor classification (this doc, in-session agent)
 
-Instruction (the whole prompt): *For each surviving posting, compare it to the anchors
-for its track; assign the nearest label `strong`/`possible`/`edge`; **reject** anything
-a clear notch below EDGE. Judge on the dimensions in each `why:` (stage, seniority,
-generalist, core-fit, location), not surface wording. Weight core-function fit to my
+Instruction (the whole prompt): *For each surviving posting, **read its JD (`description`),
+not just the title** — the title rarely reveals applied-implementation vs. deep-infra/research.
+Compare it to the anchors for its track; assign the nearest label `strong`/`possible`/`edge`;
+**reject** anything a clear notch below EDGE. Judge on the dimensions in each `why:` (stage,
+seniority, generalist, core-fit, location), not surface wording. Weight core-function fit to my
 strengths most heavily.* Then apply gates: **track** (cut keyword-dragged non-fits),
 **location** (SF Bay or genuinely remote-eligible), **soft-ceiling** (PhD/clearance/
-"deep expertise"/senior-in-prose the regex missed). Record `matched_anchor`+`fit_reason`.
+"deep expertise"/senior-in-prose the regex missed), **specialist** (cut deep-infra / ML-research /
+hardware / pure-PM per the NON-FIT boundary below). Record `matched_anchor`+`fit_reason`.
 
 ### Track: ai_eng
 #### STRONG — loomAI · AI Innovation Associate (contract-to-hire)
@@ -60,6 +63,20 @@ explicit early-career, no YOE floor · remote US/OPT  → ceiling of "strong"
 
 #### EDGE (reject boundary) — *backfill from a real run* (an ai_eng role just barely
 acceptable: a notch more senior/specialist and it would be rejected).
+
+#### NON-FIT within ai_eng — REJECT (my core is applied AI *implementation*, product/business-facing)
+My strength is building product/business-facing AI systems — agentic workflows, LLM apps,
+automations, integrations that ship to users, full-stack AI product (the loomAI shape). The
+following are NOT my lane; **reject even when the title says "AI"/"engineer"** — the JD, not
+the title, tells you which it is:
+> - **Deep infra / platform** — GPU/kernels, model serving/inference, observability, distributed
+>   systems, data-platform/pipeline internals (e.g. "GPU Fabric Observability", "Ray Data").
+> - **ML research / research engineer / model training** — research/eval/training roles
+>   (e.g. "Research Engineer", "ML Researcher", "Model Training").
+> - **Hardware / embedded / robotics-perception**.
+> - **Pure product management** (owns roadmap, doesn't build) — a different skillset from mine.
+why: each demands deep-technical or research depth away from my applied-implementation core;
+strong peripheral signals (stage, remote, "AI" in the title) don't rescue this core mismatch.
 
 ### Track: gtm_eng
 #### POSSIBLE — WeKruit · Consumer PM, Growth & Engagement (New Grad)

@@ -20,12 +20,15 @@ Flags: `--sources` (comma list; default all enabled), `--hours-old` (recency win
 
 ## Layer 2 (agent, in-session)
 
-Read `outputs/candidates.csv`. For each row, compare the role (title + description) to the
-`2-filtering.md` anchors for BOTH tracks and:
+Read `outputs/candidates.csv`. For each row, **read the full JD (`description`), not just the
+title** — the title rarely reveals applied-implementation vs. deep-infra/research. Compare the
+role to the `2-filtering.md` anchors for BOTH tracks and:
 - assign the **best-fit track** (`ai_eng`/`gtm_eng`) and `fit_label` (`strong`/`possible`/`edge`),
   weighting core-function fit to the user's strengths most heavily;
-- **reject** anything a clear notch below EDGE, and apply the `2-filtering.md` gates
-  (track mismatch, location, soft-ceiling PhD/clearance/senior-in-prose the regex missed);
+- **reject** anything a clear notch below EDGE, and apply the `2-filtering.md` gates —
+  track mismatch, location, soft-ceiling (PhD/clearance/senior-in-prose), and **specialist**:
+  cut deep-infra / ML-research / hardware / pure-PM per the ai_eng NON-FIT boundary (the JD, not
+  the title, decides — "AI Integrations" can be either applied or deep-infra);
 - write a one-line `why`.
 
 ## Output

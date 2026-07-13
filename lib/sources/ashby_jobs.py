@@ -32,7 +32,8 @@ TRACK_DEFAULT_KEYWORD = {
         r"gen.?ai|agentic|\bagent\b|applied ai|forward deployed|\bFDE\b"
     ),
     "gtm_eng": (
-        r"gtm|go.?to.?market|growth|revops|rev ops|revenue operations|"
+        r"gtm|go.?to.?market|growth|growth engineer|marketing engineer|market engineer|"
+        r"revops|rev ops|revenue operations|"
         r"sales engineer|solutions engineer|developer relations|devrel|"
         r"developer advocate|lifecycle|demand gen"
     ),
