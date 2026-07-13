@@ -22,9 +22,9 @@ def load_slugs(url=SLUGS_URL, timeout=30):
         r = requests.get(url, timeout=timeout)
         r.raise_for_status()
         data = r.json()
+        raw = data if isinstance(data, list) else data.get("companies", [])
     except Exception:
         return list(_FALLBACK)
-    raw = data if isinstance(data, list) else data.get("companies", [])
     seen, out = set(), []
     for s in raw:
         s = str(s).strip().lower()
