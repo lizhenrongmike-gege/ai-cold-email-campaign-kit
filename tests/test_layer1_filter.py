@@ -142,3 +142,13 @@ def test_still_rejects_years_of_experience_in_prose():
 
     assert decision.action == "reject"
     assert decision.label == "required_years_floor"
+
+
+def test_stray_plus_before_years_does_not_downgrade_required_floor():
+    decision = classify_layer1(_posting(
+        "Backend Engineer",
+        "Comprehensive health plus equity. We require 5 years of experience.",
+    ))
+
+    assert decision.action == "reject"
+    assert decision.label == "required_years_floor"

@@ -36,11 +36,12 @@ def _first_year_floor(text, require_context=False):
     if NEW_GRAD_RANGE_RE.search(text):
         return None
     for match in YEARS_RE.finditer(text):
-        window = text[max(0, match.start() - 60): match.end() + 60]
-        if require_context and not EXPERIENCE_CONTEXT_RE.search(window):
+        context_window = text[max(0, match.start() - 60): match.end() + 60]
+        if require_context and not EXPERIENCE_CONTEXT_RE.search(context_window):
             continue
         floor = int(match.group("floor"))
-        preferred = bool(PREFERRED_RE.search(window))
+        pref_window = text[match.start(): match.end() + 60]
+        preferred = bool(PREFERRED_RE.search(pref_window))
         return floor, match.group(0), preferred
     return None
 
