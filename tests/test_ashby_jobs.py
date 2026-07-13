@@ -1,146 +1,135 @@
+from datetime import datetime, timedelta, timezone
+
 from lib.contract import compute_dedupe_key
-from lib.sources.ashby_jobs import AshbyJobsAdapter, build_keyword, TRACK_DEFAULT_KEYWORD, BROAD_SUFFIX
+from lib.sources.ashby_jobs import (
+    AshbyJobsAdapter, build_keyword, _published_after,
+    TRACK_DEFAULT_KEYWORD, BROAD_SUFFIX,
+)
+
+
+def _iso_days_ago(n):
+    return (datetime.now(timezone.utc) - timedelta(days=n)).isoformat()
 
 
 def _job(**overrides):
     base = {
-        "company": "Sierra",
-        "companySlug": "sierra",
-        "jobId": "abc123",
-        "title": "AI Innovation Associate",
-        "department": "Go-To-Market",
-        "team": "Applied AI",
-        "employmentType": "FullTime",
+        "id": "abc123",
+        "title": "AI Engineer",
         "location": "San Francisco, CA",
-        "secondaryLocations": "Remote - US",
         "isRemote": False,
+        "isListed": True,
+        "employmentType": "FullTime",
+        "department": "Engineering",
+        "team": "Applied AI",
         "workplaceType": "Hybrid",
-        "publishedAt": "2026-06-30T12:00:00Z",
-        "jobUrl": "https://jobs.ashbyhq.com/sierra/abc123",
-        "applyUrl": "https://jobs.ashbyhq.com/sierra/abc123/application",
-        "compensationTierSummary": "$140K – $180K",
-        "country": "United States",
-        "region": "California",
-        "city": "San Francisco",
-        "description": "Build AI demos and agentic workflows for customers.",
+        "secondaryLocations": "Remote - US",
+        "publishedAt": _iso_days_ago(1),
+        "jobUrl": "https://jobs.ashbyhq.com/ramp/abc123",
+        "applyUrl": "https://jobs.ashbyhq.com/ramp/abc123/application",
+        "descriptionPlain": "Build AI agents for customers.",
+        "compensation": {
+            "compensationTierSummary": "$150K – $200K • Offers Equity",
+            "scrapeableCompensationSalarySummary": "$150K - $200K",
+        },
     }
     base.update(overrides)
     return base
 
 
-def test_normalize_maps_ashby_job_to_hiring_signal():
-    signal = AshbyJobsAdapter.normalize(_job(), "2026-07-12", track_hint="ai_eng")
+# --- normalize ---
 
+def test_normalize_maps_direct_api_job():
+    signal = AshbyJobsAdapter.normalize(_job(), "ramp", "2026-07-13", track_hint="ai_eng")
     assert signal.source == "ashby_jobs"
     assert signal.signal_type == "job_posting"
-    assert signal.company == "Sierra"
-    assert signal.title == "AI Innovation Associate"
+    assert signal.company == "ramp"                       # slug is the company
+    assert signal.title == "AI Engineer"
     assert signal.track_hint == "ai_eng"
-    assert signal.signal_url == "https://jobs.ashbyhq.com/sierra/abc123"
+    assert signal.signal_url == "https://jobs.ashbyhq.com/ramp/abc123"
     assert signal.location == "San Francisco, CA"
     assert signal.is_remote == "false"
-    assert signal.date_posted == "2026-06-30"
     assert signal.job_type == "FullTime"
-    assert signal.salary == "$140K – $180K"
-    assert signal.description.startswith("Build AI demos")
-    # Ashby supplies no company metadata:
-    assert signal.domain == ""
-    assert signal.headcount == ""
-    assert signal.founded == ""
-    assert signal.people == ""
-    # raw_notes carries the Ashby-specific context:
-    assert "sierra" in signal.raw_notes
-    assert "Applied AI" in signal.raw_notes
-
+    assert signal.salary == "$150K – $200K • Offers Equity"
+    assert signal.description.startswith("Build AI agents")
+    assert signal.domain == "" and signal.headcount == "" and signal.people == ""
+    assert "Applied AI" in signal.raw_notes and "ramp" in signal.raw_notes
     signal.dedupe_key = compute_dedupe_key(signal)
-    assert signal.dedupe_key == "sierra::ai innovation associate"
+    assert signal.dedupe_key == "ramp::ai engineer"
 
 
-def test_normalize_marks_remote_true_and_falls_back_to_apply_url():
-    signal = AshbyJobsAdapter.normalize(
-        _job(isRemote=True, jobUrl="", location=""), "2026-07-12"
-    )
+def test_normalize_salary_falls_back_to_scrapeable_summary():
+    rec = _job(compensation={"scrapeableCompensationSalarySummary": "$120K - $160K"})
+    assert AshbyJobsAdapter.normalize(rec, "ramp", "2026-07-13").salary == "$120K - $160K"
 
+
+def test_normalize_remote_true_and_apply_url_fallback():
+    signal = AshbyJobsAdapter.normalize(_job(isRemote=True, jobUrl=""), "ramp", "2026-07-13")
     assert signal.is_remote == "true"
-    # jobUrl empty -> use applyUrl
     assert signal.signal_url.endswith("/application")
-    # location empty -> composed from city/region/country
-    assert signal.location == "San Francisco, California, United States"
 
 
-def test_normalize_blank_remote_when_field_absent():
-    signal = AshbyJobsAdapter.normalize(_job(isRemote=None), "2026-07-12")
-    assert signal.is_remote == ""
+# --- recency helper ---
+
+def test_published_after():
+    cutoff = datetime.now(timezone.utc) - timedelta(days=7)
+    assert _published_after(_iso_days_ago(1), cutoff) is True
+    assert _published_after(_iso_days_ago(30), cutoff) is False
+    assert _published_after("", cutoff) is False
+    assert _published_after("not-a-date", cutoff) is False
 
 
-def test_build_keyword_uses_track_default():
+# --- keyword resolution ---
+
+def test_build_keyword_default_and_broad_and_override():
     assert build_keyword("ai_eng", None, broad=False) == TRACK_DEFAULT_KEYWORD["ai_eng"]
-
-
-def test_build_keyword_appends_broad_suffix():
-    expected = TRACK_DEFAULT_KEYWORD["gtm_eng"] + BROAD_SUFFIX["gtm_eng"]
-    assert build_keyword("gtm_eng", None, broad=True) == expected
-
-
-def test_build_keyword_title_overrides_everything():
+    assert build_keyword("gtm_eng", None, broad=True) == (
+        TRACK_DEFAULT_KEYWORD["gtm_eng"] + BROAD_SUFFIX["gtm_eng"])
     assert build_keyword("ai_eng", "forward deployed", broad=True) == "forward deployed"
 
 
-def test_fetch_builds_search_run_input(monkeypatch):
-    adapter = AshbyJobsAdapter(
-        keyword=r"\bAI\b|agentic",
-        location="san francisco|remote",
-        remote_only=True,
-        max_companies=50,
-        max_results=1,
-        captured_date="2026-07-12",
-        track_hint="ai_eng",
-        token="token-for-test",
-    )
-    calls = []
+# --- fetch ---
 
-    def fake_run_actor(run_input):
-        calls.append(run_input)
-        return [_job(), _job(company="OtherCo", title="Founding Engineer")]
+def _adapter(**kw):
+    kw.setdefault("keyword", TRACK_DEFAULT_KEYWORD["ai_eng"])
+    kw.setdefault("hours_old", 168)
+    kw.setdefault("captured_date", "2026-07-13")
+    kw.setdefault("track_hint", "ai_eng")
+    kw.setdefault("slugs", ["ramp"])
+    return AshbyJobsAdapter(**kw)
 
-    monkeypatch.setattr(adapter, "_run_actor", fake_run_actor)
 
-    class Query:
-        limit = 50
+class _Q:
+    limit = 100
 
-    out = adapter.fetch(Query())
 
-    assert calls == [{
-        "mode": "search",
-        "keywordFilter": r"\bAI\b|agentic",
-        "includeDescriptions": True,
-        "includeCompensation": True,
-        "outputFormat": "unified",
-        "locationFilter": "san francisco|remote",
-        "remoteOnly": True,
-        "maxCompanies": 50,
-    }]
-    assert len(out) == 1  # capped by max_results
-    assert out[0].company == "Sierra"
+def test_fetch_keeps_recent_titled_listed_jobs(monkeypatch):
+    adapter = _adapter()
+    board = ("ramp", [
+        _job(title="AI Engineer"),                              # keep
+        _job(title="Senior Chef", id="x2"),                     # cut: title
+        _job(title="ML Engineer", id="x3", isListed=False),     # cut: unlisted
+        _job(title="Applied AI Engineer", id="x4", publishedAt=_iso_days_ago(40)),  # cut: stale
+    ])
+    monkeypatch.setattr(adapter, "_fetch_board", lambda slug: board)
+    out = adapter.fetch(_Q())
+    assert [s.title for s in out] == ["AI Engineer"]
+    assert out[0].company == "ramp"
     assert out[0].track_hint == "ai_eng"
-    assert out[0].captured_date == "2026-07-12"
 
 
-def test_fetch_omits_optional_filters_when_unset(monkeypatch):
-    adapter = AshbyJobsAdapter(
-        keyword="gtm",
-        max_results=5,
-        captured_date="2026-07-12",
-        token="token-for-test",
-    )
-    calls = []
-    monkeypatch.setattr(adapter, "_run_actor", lambda run_input: calls.append(run_input) or [])
+def test_fetch_truncates_to_limit(monkeypatch):
+    adapter = _adapter(max_results=2)
+    board = ("ramp", [_job(title="AI Engineer", id=str(i)) for i in range(5)])
+    monkeypatch.setattr(adapter, "_fetch_board", lambda slug: board)
+    assert len(adapter.fetch(_Q())) == 2
 
-    class Query:
-        limit = 50
 
-    adapter.fetch(Query())
+def test_fetch_board_handles_non_200(monkeypatch):
+    import lib.sources.ashby_jobs as mod
 
-    assert "locationFilter" not in calls[0]
-    assert "remoteOnly" not in calls[0]
-    assert "maxCompanies" not in calls[0]
+    class _R:
+        status_code = 404
+        def json(self): return {"jobs": [_job()]}
+    monkeypatch.setattr(mod.requests, "get", lambda url, timeout: _R())
+    adapter = _adapter()
+    assert adapter._fetch_board("ghost") == ("ghost", [])
