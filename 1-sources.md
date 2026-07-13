@@ -95,8 +95,10 @@ so `headcount`/`founded`/`people` are blank (recovered in Stage 3 only if decisi
 ```bash
 python3 -m lib.sources.ashby_jobs --track ai_eng --location "san francisco|remote" --limit 50
 python3 -m lib.sources.ashby_jobs --track gtm_eng --remote --limit 50
-python3 -m lib.sources.ashby_jobs --track ai_eng --broad --limit 100
+python3 -m lib.sources.ashby_jobs --track ai_eng --broad --limit 100 --max-companies 200
 ```
+
+- `--max-companies N` caps the number of companies scraped (0 = all); omit to use the actor default.
 
 ## Later adapters
 

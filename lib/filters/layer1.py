@@ -28,8 +28,8 @@ YEARS_RE = re.compile(
     re.I,
 )
 PREFERRED_RE = re.compile(r"\b(preferred|nice to have|bonus|plus)\b", re.I)
-NEW_GRAD_RANGE_RE = re.compile(r"\bnew grad(?:uate)?\s+to\s+\d+\s*years?\b", re.I)
 EXPERIENCE_CONTEXT_RE = re.compile(r"experience|require|minimum|background|qualif", re.I)
+NEW_GRAD_RANGE_RE = re.compile(r"\bnew grad(?:uate)?\s+to\s+\d+\s*years?\b", re.I)
 
 
 def _first_year_floor(text, require_context=False):

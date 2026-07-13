@@ -7,7 +7,7 @@ import requests
 APIFY_BASE = "https://api.apify.com/v2"
 
 
-def run_actor(actor_id, run_input, token):
+def run_actor(actor_id: str, run_input: dict, token: str) -> list[dict]:
     """Run an Apify actor synchronously and return its dataset items.
 
     Raises RuntimeError on a missing token or a failed run. The token is sent

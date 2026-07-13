@@ -1,5 +1,5 @@
 from lib.contract import compute_dedupe_key
-from lib.sources.ashby_jobs import AshbyJobsAdapter
+from lib.sources.ashby_jobs import AshbyJobsAdapter, build_keyword, TRACK_DEFAULT_KEYWORD, BROAD_SUFFIX
 
 
 def _job(**overrides):
@@ -71,9 +71,6 @@ def test_normalize_marks_remote_true_and_falls_back_to_apply_url():
 def test_normalize_blank_remote_when_field_absent():
     signal = AshbyJobsAdapter.normalize(_job(isRemote=None), "2026-07-12")
     assert signal.is_remote == ""
-
-
-from lib.sources.ashby_jobs import build_keyword, TRACK_DEFAULT_KEYWORD, BROAD_SUFFIX
 
 
 def test_build_keyword_uses_track_default():
