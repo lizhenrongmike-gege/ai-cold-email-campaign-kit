@@ -18,6 +18,7 @@ LEAD_SENIORITY_RE = re.compile(r"\b(engineering lead|tech lead|team lead|lead en
 LEAD_GENERATION_RE = re.compile(r"\blead (generation|gen)\b", re.I)
 EARLY_CAREER_RE = re.compile(
     r"\b(new grads?|new graduate|recent grads?|entry[- ]level|early career|"
+    r"intern(ship)?|"
     r"0\s*[-–]\s*[12]\s*years?|1\s*[-–]\s*2\s*years?|"
     r"no experience required|university grad|college grad|junior|associate|students welcome)\b",
     re.I,
@@ -28,18 +29,20 @@ YEARS_RE = re.compile(
 )
 PREFERRED_RE = re.compile(r"\b(preferred|nice to have|bonus|plus)\b", re.I)
 NEW_GRAD_RANGE_RE = re.compile(r"\bnew grad(?:uate)?\s+to\s+\d+\s*years?\b", re.I)
+EXPERIENCE_CONTEXT_RE = re.compile(r"experience|require|minimum|background|qualif", re.I)
 
 
-def _first_year_floor(text):
+def _first_year_floor(text, require_context=False):
     if NEW_GRAD_RANGE_RE.search(text):
         return None
-    match = YEARS_RE.search(text)
-    if not match:
-        return None
-    floor = int(match.group("floor"))
-    window = text[match.start():match.end() + 40]
-    preferred = bool(PREFERRED_RE.search(window))
-    return floor, match.group(0), preferred
+    for match in YEARS_RE.finditer(text):
+        window = text[max(0, match.start() - 60): match.end() + 60]
+        if require_context and not EXPERIENCE_CONTEXT_RE.search(window):
+            continue
+        floor = int(match.group("floor"))
+        preferred = bool(PREFERRED_RE.search(window))
+        return floor, match.group(0), preferred
+    return None
 
 
 def _source_metadata_year_floor(raw_notes):
@@ -81,7 +84,7 @@ def classify_layer1(signal):
             f"Title contains seniority token: {senior.group(0)}.",
         )
 
-    years = _source_metadata_year_floor(raw_notes) or _first_year_floor(text)
+    years = _source_metadata_year_floor(raw_notes) or _first_year_floor(text, require_context=True)
     if years:
         floor, phrase, preferred = years
         if floor >= 3 and not preferred:

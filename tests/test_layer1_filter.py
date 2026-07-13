@@ -113,3 +113,32 @@ def test_source_metadata_year_floor_takes_precedence_over_body_noise():
 
     assert decision.action == "reject"
     assert decision.label == "required_years_floor"
+
+
+def test_boosts_internship_title():
+    decision = classify_layer1(_posting(
+        "Software Engineering Internship",
+        "Join us for the summer and build product features.",
+    ))
+
+    assert decision.action == "boost"
+    assert decision.label == "early_career"
+
+
+def test_does_not_reject_non_experience_year_mentions():
+    decision = classify_layer1(_posting(
+        "AI Engineer",
+        "We were founded 3 years ago and now serve millions of users.",
+    ))
+
+    assert decision.action != "reject"
+
+
+def test_still_rejects_years_of_experience_in_prose():
+    decision = classify_layer1(_posting(
+        "AI Engineer",
+        "You have 4 years of experience shipping production systems.",
+    ))
+
+    assert decision.action == "reject"
+    assert decision.label == "required_years_floor"
