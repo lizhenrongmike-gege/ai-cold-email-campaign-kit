@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 from lib.contract import compute_dedupe_key
 from lib.sources.ashby_jobs import (
-    AshbyJobsAdapter, build_keyword,
+    AshbyJobsAdapter, build_keyword, union_keyword,
     TRACK_DEFAULT_KEYWORD, BROAD_SUFFIX,
 )
 
@@ -123,3 +123,31 @@ def test_fetch_board_handles_non_200(monkeypatch):
     monkeypatch.setattr(mod.requests, "get", lambda url, timeout: _R())
     adapter = _adapter()
     assert adapter._fetch_board("ghost") == ("ghost", [])
+
+
+# --- union_keyword + newest-first ordering ---
+
+def test_union_keyword_joins_both_tracks_by_default():
+    both = union_keyword([], broad=False)
+    assert TRACK_DEFAULT_KEYWORD["ai_eng"] in both
+    assert TRACK_DEFAULT_KEYWORD["gtm_eng"] in both
+    assert both == TRACK_DEFAULT_KEYWORD["ai_eng"] + "|" + TRACK_DEFAULT_KEYWORD["gtm_eng"]
+
+
+def test_union_keyword_single_track_with_broad():
+    assert union_keyword(["ai_eng"], broad=True) == (
+        TRACK_DEFAULT_KEYWORD["ai_eng"] + BROAD_SUFFIX["ai_eng"])
+
+
+def test_fetch_sorts_newest_first(monkeypatch):
+    adapter = _adapter(max_results=10)
+    board = ("ramp", [
+        _job(title="AI Engineer", id="old", publishedAt=_iso_days_ago(5)),
+        _job(title="AI Engineer", id="new", publishedAt=_iso_days_ago(1)),
+        _job(title="AI Engineer", id="mid", publishedAt=_iso_days_ago(3)),
+    ])
+    monkeypatch.setattr(adapter, "_fetch_board", lambda slug: board)
+    out = adapter.fetch(_Q())
+    assert [s.date_posted for s in out] == sorted(
+        [s.date_posted for s in out], reverse=True)
+    assert out[0].raw_notes  # smoke: normalized

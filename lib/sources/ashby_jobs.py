@@ -67,6 +67,19 @@ def build_keyword(track, title, broad):
     return base
 
 
+def union_keyword(tracks, broad=False):
+    """OR-join the default title regex across tracks (all tracks if empty)."""
+    tracks = tracks or list(TRACK_DEFAULT_KEYWORD)
+    parts = []
+    for t in tracks:
+        base = TRACK_DEFAULT_KEYWORD.get(t, "")
+        if broad:
+            base += BROAD_SUFFIX.get(t, "")
+        if base:
+            parts.append(base)
+    return "|".join(parts)
+
+
 class AshbyJobsAdapter:
     name = "ashby_jobs"
 
@@ -148,6 +161,7 @@ class AshbyJobsAdapter:
                 if self.pattern and not self.pattern.search(_str(rec.get("title"))):
                     continue
                 out.append(self.normalize(rec, slug, self.captured_date, self.track_hint))
+        out.sort(key=lambda s: s.date_posted, reverse=True)  # freshest first, not alphabetical
         return out[:limit]
 
 
