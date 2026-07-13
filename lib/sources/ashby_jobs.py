@@ -142,3 +142,45 @@ class AshbyJobsAdapter:
             self.normalize(r, self.captured_date, self.track_hint)
             for r in rows[:limit]
         ]
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(
+        description="Search Ashby jobs across all companies via Apify -> outputs/signals.csv"
+    )
+    ap.add_argument("--track", choices=["ai_eng", "gtm_eng"],
+                    help="Project track; sets the default title keyword regex and track_hint. "
+                         "Omit if you pass --title.")
+    ap.add_argument("--title", default=None,
+                    help="Override regex for the actor keywordFilter (matched on job title). "
+                         "Overrides the track default.")
+    ap.add_argument("--broad", action="store_true",
+                    help="Append the wider (noisier) title alternation to the track default.")
+    ap.add_argument("--location", default="",
+                    help="Regex for the actor locationFilter, e.g. 'san francisco|remote'.")
+    ap.add_argument("--remote", action="store_true",
+                    help="Only return jobs explicitly marked remote (remoteOnly=true).")
+    ap.add_argument("--max-companies", type=int, default=0,
+                    help="Cap companies scraped (0 = all).")
+    ap.add_argument("--limit", type=int, default=50)
+    args = ap.parse_args()
+
+    keyword = build_keyword(args.track, args.title, args.broad)
+    if not keyword:
+        ap.error("no keyword: pass --track ai_eng|gtm_eng or --title <regex>.")
+
+    adapter = AshbyJobsAdapter(
+        keyword=keyword,
+        location=args.location,
+        remote_only=args.remote,
+        max_companies=args.max_companies,
+        max_results=args.limit,
+        track_hint=args.track or "",
+    )
+    query = DiscoveryQuery(
+        tracks=[args.track] if args.track else [],
+        locations=[args.location] if args.location else [],
+        limit=args.limit,
+    )
+    new = run_discovery(adapter, query, adapter.captured_date)
+    print(f"[1] DISCOVER (ashby_jobs): {len(new)} new signals -> outputs/signals.csv")

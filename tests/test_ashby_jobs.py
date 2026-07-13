@@ -71,3 +71,79 @@ def test_normalize_marks_remote_true_and_falls_back_to_apply_url():
 def test_normalize_blank_remote_when_field_absent():
     signal = AshbyJobsAdapter.normalize(_job(isRemote=None), "2026-07-12")
     assert signal.is_remote == ""
+
+
+from lib.sources.ashby_jobs import build_keyword, TRACK_DEFAULT_KEYWORD, BROAD_SUFFIX
+
+
+def test_build_keyword_uses_track_default():
+    assert build_keyword("ai_eng", None, broad=False) == TRACK_DEFAULT_KEYWORD["ai_eng"]
+
+
+def test_build_keyword_appends_broad_suffix():
+    expected = TRACK_DEFAULT_KEYWORD["gtm_eng"] + BROAD_SUFFIX["gtm_eng"]
+    assert build_keyword("gtm_eng", None, broad=True) == expected
+
+
+def test_build_keyword_title_overrides_everything():
+    assert build_keyword("ai_eng", "forward deployed", broad=True) == "forward deployed"
+
+
+def test_fetch_builds_search_run_input(monkeypatch):
+    adapter = AshbyJobsAdapter(
+        keyword=r"\bAI\b|agentic",
+        location="san francisco|remote",
+        remote_only=True,
+        max_companies=50,
+        max_results=1,
+        captured_date="2026-07-12",
+        track_hint="ai_eng",
+        token="token-for-test",
+    )
+    calls = []
+
+    def fake_run_actor(run_input):
+        calls.append(run_input)
+        return [_job(), _job(company="OtherCo", title="Founding Engineer")]
+
+    monkeypatch.setattr(adapter, "_run_actor", fake_run_actor)
+
+    class Query:
+        limit = 50
+
+    out = adapter.fetch(Query())
+
+    assert calls == [{
+        "mode": "search",
+        "keywordFilter": r"\bAI\b|agentic",
+        "includeDescriptions": True,
+        "includeCompensation": True,
+        "outputFormat": "unified",
+        "locationFilter": "san francisco|remote",
+        "remoteOnly": True,
+        "maxCompanies": 50,
+    }]
+    assert len(out) == 1  # capped by max_results
+    assert out[0].company == "Sierra"
+    assert out[0].track_hint == "ai_eng"
+    assert out[0].captured_date == "2026-07-12"
+
+
+def test_fetch_omits_optional_filters_when_unset(monkeypatch):
+    adapter = AshbyJobsAdapter(
+        keyword="gtm",
+        max_results=5,
+        captured_date="2026-07-12",
+        token="token-for-test",
+    )
+    calls = []
+    monkeypatch.setattr(adapter, "_run_actor", lambda run_input: calls.append(run_input) or [])
+
+    class Query:
+        limit = 50
+
+    adapter.fetch(Query())
+
+    assert "locationFilter" not in calls[0]
+    assert "remoteOnly" not in calls[0]
+    assert "maxCompanies" not in calls[0]
