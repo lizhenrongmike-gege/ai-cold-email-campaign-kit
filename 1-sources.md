@@ -77,28 +77,26 @@ python3 -m lib.sources.yc --batch summer-2025 --hiring-only --max-team-size 15
   to `research_more`, not immediate contact enrichment or drafting, unless another source
   confirms explicit hiring or the agent finds a specific artifact hook.
 
-## Ashby all-companies adapter (`lib/sources/ashby_jobs.py`) — via Apify
+## Ashby all-companies adapter (`lib/sources/ashby_jobs.py`) — via the public API
 
-Cross-company role source for the ATS funnel. Runs the maintained Apify actor
-`deadlyaccurate/ashby-jobs-scraper` in `mode="search"`, which auto-discovers every
-company using Ashby and title-filters across them, returning role-level data (title,
-description, location, remote flag, employment type, compensation, apply URL). Emits
-`job_posting` signals with `source=ashby_jobs`. Free-plan compatible (pay-per-event,
-~$0.05 per full scrape). Requires `APIFY_API_TOKEN` in `.env`.
+Cross-company role source for the ATS funnel. Pulls Ashby's **free public posting API**
+(`api.ashbyhq.com/posting-api/job-board/{slug}`) directly over a maintained slug list
+(`lib/sources/ashby_slugs.py`, ~3,161 companies from a daily-refreshed OSS source). No auth,
+no Apify, $0. Concurrent fetch; per board it keeps `isListed` + recent
+(`publishedAt` within `--hours-old`, default 168 = 7 days) + title-regex matches, then emits
+`job_posting` signals with `source=ashby_jobs`.
 
 The net is **topic-based, not function-based**: `--track ai_eng`/`gtm_eng` set a default
-title regex spanning all departments (the best-fit roles are often non-engineering, e.g.
-"AI Innovation Associate"). `--broad` widens recall; `--title` overrides. There is no
-`departmentFilter` — it would exclude generalist roles. Ashby returns no company metadata,
-so `headcount`/`founded`/`people` are blank (recovered in Stage 3 only if decisive).
+title regex spanning all departments (best-fit roles are often non-engineering, e.g.
+"AI Innovation Associate"). `--broad` widens recall; `--title` overrides. Ashby's API returns
+no org name, so `company` is the Ashby **slug** (Stage 3 resolves the real entity); and no
+company metadata, so `headcount`/`founded`/`people` are blank.
 
 ```bash
-python3 -m lib.sources.ashby_jobs --track ai_eng --location "san francisco|remote" --limit 50
-python3 -m lib.sources.ashby_jobs --track gtm_eng --remote --limit 50
-python3 -m lib.sources.ashby_jobs --track ai_eng --broad --limit 100 --max-companies 200
+python3 -m lib.sources.ashby_jobs --track ai_eng --limit 50
+python3 -m lib.sources.ashby_jobs --track gtm_eng --hours-old 336 --limit 50
+python3 -m lib.sources.ashby_jobs --track ai_eng --broad --max-slugs 100
 ```
-
-- `--max-companies N` caps the number of companies scraped (0 = all); omit to use the actor default.
 
 ## Later adapters
 
