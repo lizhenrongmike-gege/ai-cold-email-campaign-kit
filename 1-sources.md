@@ -77,7 +77,31 @@ python3 -m lib.sources.yc --batch summer-2025 --hiring-only --max-team-size 15
   to `research_more`, not immediate contact enrichment or drafting, unless another source
   confirms explicit hiring or the agent finds a specific artifact hook.
 
+## Ashby all-companies adapter (`lib/sources/ashby_jobs.py`) — via Apify
+
+Cross-company role source for the ATS funnel. Runs the maintained Apify actor
+`deadlyaccurate/ashby-jobs-scraper` in `mode="search"`, which auto-discovers every
+company using Ashby and title-filters across them, returning role-level data (title,
+description, location, remote flag, employment type, compensation, apply URL). Emits
+`job_posting` signals with `source=ashby_jobs`. Free-plan compatible (pay-per-event,
+~$0.05 per full scrape). Requires `APIFY_API_TOKEN` in `.env`.
+
+The net is **topic-based, not function-based**: `--track ai_eng`/`gtm_eng` set a default
+title regex spanning all departments (the best-fit roles are often non-engineering, e.g.
+"AI Innovation Associate"). `--broad` widens recall; `--title` overrides. There is no
+`departmentFilter` — it would exclude generalist roles. Ashby returns no company metadata,
+so `headcount`/`founded`/`people` are blank (recovered in Stage 3 only if decisive).
+
+```bash
+python3 -m lib.sources.ashby_jobs --track ai_eng --location "san francisco|remote" --limit 50
+python3 -m lib.sources.ashby_jobs --track gtm_eng --remote --limit 50
+python3 -m lib.sources.ashby_jobs --track ai_eng --broad --limit 100
+```
+
 ## Later adapters
 
 - **HN** (`lib/sources/hn.py`, Plan 3) — official HN API → `hn_whoishiring_post` signals with real `title`/`description`/`role_hint`.
 - **JobSpy** (`lib/sources/jobspy.py`, Plan 4) — `python-jobspy` library → `job_posting` signals across boards (Indeed/Google/ZipRecruiter first). Where the two-layer filter (`2-filtering.md`) earns its keep.
+- **Greenhouse / Lever** (`lib/sources/greenhouse.py`, `lib/sources/lever.py`) — same ATS
+  funnel as Ashby. Greenhouse skews enterprise (use targeted board tokens, not broad
+  aggregation); Lever is mid. Deferred until Ashby is proven.

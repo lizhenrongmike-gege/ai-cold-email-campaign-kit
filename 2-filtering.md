@@ -29,11 +29,16 @@ signals (stage, visa, remote) don't rescue a core mismatch.
 ## Layer 1 — deterministic scripts (`lib/filters/`, role-level postings only)
 
 Built after the first role-level source lands. Applies to any `signal_type=job_posting`
-row with `title`+`description` — first Apify YC Jobs, later JobSpy. Reject hard ceilings
+row with `title`+`description` — first Apify YC Jobs, now Ashby, later JobSpy. Reject hard ceilings
 (`floor ≥ 3 yrs required`, clean-senior titles), demote near-ceilings / `Manager` /
 `Lead`-as-seniority (protect "lead generation"), boost early-career terms, sort
 boost→neutral→demote. **YC company-listing signals** (`source=yc`,
 `signal_type=yc_batch_listing`) have no role text and bypass Layer 1.
+
+> **Ashby rows** carry no structured experience metadata — the experience floor lives in
+> the description prose. Layer 1 only treats a `N years` mention as a floor when it sits
+> near experience context (so "founded 3 years ago" is not a false reject). Internships
+> are boosted.
 
 ## Layer 2 — anchor classification (this doc, in-session agent)
 

@@ -29,6 +29,10 @@ Pipeline — files are the state between stages:
 - `lib/discovery.py` — runs any adapter, dedupes against `outputs/seen.csv`, **appends** to `signals.csv` (idempotent — re-runs surface only new companies).
 - `lib/sources/apify_yc_jobs.py` — primary YC role-level adapter via maintained Apify Actor `parsebird/yc-jobs-scraper`; emits `job_posting` rows with title/description/location/experience/founders/apply URL. Requires `APIFY_API_TOKEN` in `.env`.
 - `lib/sources/yc.py` — secondary YC company-listing/scout adapter via `yc-oss/api` (static JSON, no key, no hand-rolled scraping).
+- `lib/sources/ashby_jobs.py` — Ashby all-companies role source via Apify actor
+  `deadlyaccurate/ashby-jobs-scraper`; topic-based title search across every Ashby company;
+  emits `job_posting` rows. Shares the Apify HTTP call with `apify_yc_jobs` via
+  `lib/sources/_apify.py`.
 - Run role-level YC jobs:
   `python3 -m lib.sources.apify_yc_jobs --track ai_eng --location remote --limit 25`
 - Run company-level YC scout:
