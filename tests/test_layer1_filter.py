@@ -152,3 +152,24 @@ def test_stray_plus_before_years_does_not_downgrade_required_floor():
 
     assert decision.action == "reject"
     assert decision.label == "required_years_floor"
+
+
+def test_rejects_plus_years_floor_without_experience_keyword():
+    # "N+ years in <domain>" is a requirement even without 'experience' nearby (render bug).
+    decision = classify_layer1(_posting(
+        "GTM Engineer",
+        "What we're looking for: 7+ years in Revenue Operations, Sales Strategy, and GTM Ops.",
+    ))
+
+    assert decision.action == "reject"
+    assert decision.label == "required_years_floor"
+
+
+def test_rejects_range_years_floor_without_experience_keyword():
+    decision = classify_layer1(_posting(
+        "Engineer",
+        "Ideal candidate has 3-5 years building B2B products.",
+    ))
+
+    assert decision.action == "reject"
+    assert decision.label == "required_years_floor"

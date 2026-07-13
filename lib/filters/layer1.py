@@ -30,14 +30,23 @@ YEARS_RE = re.compile(
 PREFERRED_RE = re.compile(r"\b(preferred|nice to have|bonus|plus)\b", re.I)
 EXPERIENCE_CONTEXT_RE = re.compile(r"experience|require|minimum|background|qualif", re.I)
 NEW_GRAD_RANGE_RE = re.compile(r"\bnew grad(?:uate)?\s+to\s+\d+\s*years?\b", re.I)
+# "7+" or "3-5" — a bounded requirement, almost always an experience floor even without
+# the word "experience" nearby (e.g. "7+ years in Revenue Operations").
+STRONG_FLOOR_RE = re.compile(r"\d+\s*\+|\d+\s*-\s*\d+")
 
 
 def _first_year_floor(text, require_context=False):
     if NEW_GRAD_RANGE_RE.search(text):
         return None
     for match in YEARS_RE.finditer(text):
-        context_window = text[max(0, match.start() - 60): match.end() + 60]
-        if require_context and not EXPERIENCE_CONTEXT_RE.search(context_window):
+        # "3 years ago" / "5 years old" are company age, not an experience floor.
+        if text[match.end():match.end() + 6].lstrip().lower().startswith(("ago", "old")):
+            continue
+        strong = bool(STRONG_FLOOR_RE.search(match.group(0)))
+        window = text[max(0, match.start() - 60): match.end() + 60]
+        # A bare "N years" (no "+"/range) needs an experience keyword to count as a floor,
+        # so "founded 3 years ago" and "3 years of runway" don't false-reject.
+        if not strong and require_context and not EXPERIENCE_CONTEXT_RE.search(window):
             continue
         floor = int(match.group("floor"))
         pref_window = text[match.start(): match.end() + 60]
