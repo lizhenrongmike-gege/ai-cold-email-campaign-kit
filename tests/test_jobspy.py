@@ -174,7 +174,7 @@ def test_default_scraper_missing_dep(monkeypatch):
 def _args(**over):
     base = dict(track=None, search_term=None, sites="indeed,google",
                 hours_old=168, distance=40, results_per_query=25, limit=50,
-                broad=False, title_filter=False)
+                broad=False, title_filter=False, linkedin_fetch_description=False)
     base.update(over)
     return argparse.Namespace(**base)
 
@@ -198,3 +198,25 @@ def test_build_cli_adapter_single_track_with_title_filter():
 def test_build_cli_adapter_search_term_override():
     ad = build_cli_adapter(_args(search_term="forward deployed engineer"))
     assert ad.search_terms == ["forward deployed engineer"]
+
+
+def test_build_cli_adapter_linkedin_fetch_description():
+    assert build_cli_adapter(_args()).linkedin_fetch_description is False        # off by default
+    assert build_cli_adapter(_args(linkedin_fetch_description=True)).linkedin_fetch_description is True
+
+
+def test_fetch_passes_linkedin_fetch_description_to_scraper():
+    calls = []
+
+    def fake(**kw):
+        calls.append(kw)
+        return [_jobspy_row(title="AI Engineer", job_url=f"https://x/{len(calls)}")]
+
+    adapter = JobSpyAdapter(search_terms=["t"], linkedin_fetch_description=True,
+                            scraper=fake, captured_date="2026-07-13")
+    adapter.fetch(_Q())
+    assert calls and all(c["linkedin_fetch_description"] is True for c in calls)
+
+    calls.clear()
+    JobSpyAdapter(search_terms=["t"], scraper=fake, captured_date="2026-07-13").fetch(_Q())
+    assert all(c["linkedin_fetch_description"] is False for c in calls)           # default off

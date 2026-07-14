@@ -118,12 +118,23 @@ sf`/`remote`.
 "Member of Technical Staff"). Precision is the downstream two-layer filter's job.
 `--title-filter` opts into the tighter net; `--broad` widens the search vocabulary.
 
+**Per-board reality (from live runs).** *Indeed / Google* are the workhorses — rich metadata
+(description, date, salary, headcount) but big-company skew. *ZipRecruiter* sits behind
+Cloudflare and returns `403` from datacenter IPs (works from a residential IP or via a
+proxy); a blocked board degrades to 0 rows, never a crash. *LinkedIn* surfaces the best
+ICP-fit (actual startups) but its list view has **no description and sparse dates** — pass
+`--linkedin-fetch-description` to fetch each job page for the description (slower,
+more block-prone) so Layer 1/2 can judge the row. Note LinkedIn still often lacks a parseable
+`date_posted`, so the recency gate drops undated rows in the `find_roles` pipeline; a direct
+`lib.sources.jobspy` run (which appends everything to `signals.csv`) is the way to harvest them.
+
 Registered but **not** in `ENABLED_SOURCES` (prove-first). Run explicitly:
 
 ```bash
 python3 -m lib.sources.jobspy --track ai_eng --limit 50
 python3 -m lib.find_roles --sources jobspy --location both --hours-old 168
 python3 -m lib.sources.jobspy --sites indeed,google --limit 25   # drop the flaky boards
+python3 -m lib.sources.jobspy --sites linkedin --linkedin-fetch-description --limit 25
 ```
 
 ## Later adapters

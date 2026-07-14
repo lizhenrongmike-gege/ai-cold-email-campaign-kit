@@ -116,7 +116,7 @@ class JobSpyAdapter:
     def __init__(self, search_terms, location_specs=None, sites=None,
                  hours_old=168, results_per_query=25, max_results=None,
                  title_regex=None, captured_date=None, track_hint="",
-                 country_indeed="usa", scraper=None):
+                 country_indeed="usa", linkedin_fetch_description=False, scraper=None):
         self.search_terms = list(search_terms)
         self.location_specs = location_specs or DEFAULT_LOCATION_SPECS
         self.sites = sites or list(DEFAULT_SITES)
@@ -127,6 +127,9 @@ class JobSpyAdapter:
         self.captured_date = captured_date or date.today().isoformat()
         self.track_hint = track_hint
         self.country_indeed = country_indeed
+        # LinkedIn's list view has no description/date; opt into a per-job page fetch to
+        # populate them (slower, more block-prone) so Layer 1/2 + recency can judge the row.
+        self.linkedin_fetch_description = linkedin_fetch_description
         self._scraper = scraper  # None -> lazy scrape_jobs
 
     @staticmethod
@@ -170,6 +173,7 @@ class JobSpyAdapter:
             location=spec.location, results_wanted=self.results_per_query,
             hours_old=hours_old, country_indeed=self.country_indeed,
             description_format="markdown",
+            linkedin_fetch_description=self.linkedin_fetch_description,
         )
         if spec.distance is not None:
             call["distance"] = spec.distance
@@ -222,6 +226,7 @@ def build_cli_adapter(args):
         hours_old=args.hours_old, results_per_query=args.results_per_query,
         max_results=args.limit, title_regex=title_regex,
         track_hint=args.track or "",
+        linkedin_fetch_description=args.linkedin_fetch_description,
     )
 
 
@@ -243,6 +248,10 @@ if __name__ == "__main__":
     ap.add_argument("--broad", action="store_true", help="Widen the board search term (Tier-B vocab).")
     ap.add_argument("--title-filter", action="store_true",
                     help="Opt into the client-side title regex net (off by default).")
+    ap.add_argument("--linkedin-fetch-description", action="store_true",
+                    help="Fetch each LinkedIn job page for its description + date "
+                         "(slower, more block-prone). Off by default; needed for LinkedIn "
+                         "rows to survive Layer 1/2 and the recency gate.")
     args = ap.parse_args()
 
     adapter = build_cli_adapter(args)
