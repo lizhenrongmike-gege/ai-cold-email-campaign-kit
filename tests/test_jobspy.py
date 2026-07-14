@@ -58,3 +58,97 @@ def test_search_term_for_default_and_broad():
     broad = search_term_for("ai_eng", broad=True)
     assert broad.startswith(base) and "member of technical staff" in broad.lower()
     assert DEFAULT_TRACKS == ["ai_eng", "gtm_eng"]
+
+
+from lib.sources.jobspy import LocationSpec
+
+
+class _Q:
+    tracks = ["ai_eng", "gtm_eng"]
+    locations = []
+    hours_old = 168
+    limit = 100
+
+
+def _remote_only(**kw):
+    kw.setdefault("search_terms", ["t"])
+    kw.setdefault("location_specs", [LocationSpec("remote", "United States", None, True)])
+    kw.setdefault("captured_date", "2026-07-13")
+    return JobSpyAdapter(**kw)
+
+
+def test_fetch_runs_2x2_matrix_and_passes_spec_params():
+    calls = []
+
+    def fake(**kw):
+        calls.append(kw)
+        return [_jobspy_row(title="AI Engineer", id=f"{kw['location']}-{len(calls)}",
+                            job_url=f"https://x/{len(calls)}")]
+
+    adapter = JobSpyAdapter(search_terms=["term_ai", "term_gtm"],
+                            scraper=fake, captured_date="2026-07-13")
+    adapter.fetch(_Q())
+    assert len(calls) == 4                                   # 2 terms x 2 specs
+    bay = [c for c in calls if c["location"] == "San Francisco, CA"]
+    rem = [c for c in calls if c["location"] == "United States"]
+    assert len(bay) == 2 and len(rem) == 2
+    assert all(c.get("distance") == 50 and "is_remote" not in c for c in bay)
+    assert all(c.get("is_remote") is True and "distance" not in c for c in rem)
+    assert all(c["results_wanted"] == 25 for c in calls)
+
+
+def test_fetch_no_title_filter_keeps_offvocab_title():
+    adapter = _remote_only(scraper=lambda **k: [_jobspy_row(title="Member of Technical Staff")])
+    out = adapter.fetch(_Q())
+    assert [s.title for s in out] == ["Member of Technical Staff"]
+
+
+def test_fetch_title_filter_drops_offtopic():
+    adapter = _remote_only(
+        title_regex=r"\bAI\b|machine learning",
+        scraper=lambda **k: [_jobspy_row(title="Chef", job_url="https://x/1"),
+                             _jobspy_row(title="AI Engineer", job_url="https://x/2")],
+    )
+    assert [s.title for s in adapter.fetch(_Q())] == ["AI Engineer"]
+
+
+def test_fetch_dedupes_urls_across_quadrants():
+    adapter = JobSpyAdapter(
+        search_terms=["a", "b"], captured_date="2026-07-13",
+        scraper=lambda **k: [_jobspy_row(title="AI Engineer",
+                                         job_url_direct="https://acme.ai/careers/1")],
+    )
+    assert len(adapter.fetch(_Q())) == 1                     # 4 identical URLs -> 1
+
+
+def test_fetch_sorts_newest_first_and_caps_limit():
+    rows = [_jobspy_row(title="AI Engineer", date_posted=d, job_url=f"https://x/{d}")
+            for d in ["2026-07-05", "2026-07-12", "2026-07-08"]]
+    adapter = _remote_only(max_results=2, scraper=lambda **k: [dict(r) for r in rows])
+    out = adapter.fetch(_Q())
+    assert [s.date_posted for s in out] == ["2026-07-12", "2026-07-08"]
+
+
+def test_fetch_tolerates_combo_failure():
+    def flaky(**k):
+        if k["location"] == "United States":
+            raise RuntimeError("blocked")
+        return [_jobspy_row(title="AI Engineer", job_url="https://x/ok")]
+    adapter = JobSpyAdapter(search_terms=["a"], scraper=flaky, captured_date="2026-07-13")
+    out = adapter.fetch(_Q())                                # remote raises; bay_area survives
+    assert [s.title for s in out] == ["AI Engineer"]
+
+
+def test_default_scraper_missing_dep(monkeypatch):
+    import builtins
+    real_import = builtins.__import__
+
+    def fake_import(name, *a, **k):
+        if name == "jobspy":
+            raise ImportError("no module named jobspy")
+        return real_import(name, *a, **k)
+
+    monkeypatch.setattr(builtins, "__import__", fake_import)
+    import lib.sources.jobspy as mod
+    with pytest.raises(RuntimeError, match="python-jobspy not installed"):
+        mod._default_scraper()

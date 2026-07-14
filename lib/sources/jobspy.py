@@ -142,3 +142,46 @@ class JobSpyAdapter:
             headcount=_str(row.get("company_num_employees")),
             raw_notes=raw_notes,
         )
+
+    def _scrape(self, **call):
+        scraper = self._scraper or _default_scraper()
+        return scraper(**call)
+
+    def _scrape_combo(self, term, spec, hours_old):
+        google_term = f"{term} jobs near {spec.location}" if spec.location else term
+        call = dict(
+            site_name=self.sites, search_term=term, google_search_term=google_term,
+            location=spec.location, results_wanted=self.results_per_query,
+            hours_old=hours_old, country_indeed=self.country_indeed,
+            description_format="markdown",
+        )
+        if spec.distance is not None:
+            call["distance"] = spec.distance
+        if spec.is_remote is not None:
+            call["is_remote"] = spec.is_remote
+        try:
+            result = self._scrape(**call)
+        except Exception as e:                               # one board/combo must not fail the sweep
+            print(f"[jobspy] combo failed ({spec.label}, {term[:24]}...): {e}")
+            return []
+        return result.to_dict("records") if hasattr(result, "to_dict") else list(result)
+
+    def fetch(self, query):
+        hours_old = getattr(query, "hours_old", self.hours_old)
+        limit = self.max_results or getattr(query, "limit", 100)
+        collected = []
+        for term in self.search_terms:
+            for spec in self.location_specs:
+                collected.extend(self._scrape_combo(term, spec, hours_old))
+        seen, rows = set(), []
+        for r in collected:
+            key = r.get("job_url") or r.get("job_url_direct") or ""
+            if key and key in seen:
+                continue
+            seen.add(key)
+            rows.append(r)
+        signals = [self.normalize(r, self.captured_date, self.track_hint) for r in rows]
+        if self.title_pattern:
+            signals = [s for s in signals if self.title_pattern.search(s.title or "")]
+        signals.sort(key=lambda s: s.date_posted, reverse=True)  # freshest first
+        return signals[:limit]
