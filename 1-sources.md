@@ -98,10 +98,37 @@ python3 -m lib.sources.ashby_jobs --track gtm_eng --hours-old 336 --limit 50
 python3 -m lib.sources.ashby_jobs --track ai_eng --broad --max-slugs 100
 ```
 
+## JobSpy multi-board adapter (`lib/sources/jobspy.py`) — via `python-jobspy`
+
+Mass-market board source. Runs the maintained open-source `python-jobspy` library across
+**Indeed / Google / ZipRecruiter / LinkedIn** (opt-in: Glassdoor/Bayt/BDJobs) in one
+`scrape_jobs` call per query, emitting `job_posting` signals with `source=jobspy`. Covers the
+big consumer boards that the ATS (Ashby) and YC sources miss. Requires `pip install
+python-jobspy` (lazy-imported — absence never breaks other sources).
+
+**2×2 sweep matrix.** Unlike Ashby (pull-all-then-filter), JobSpy's location/remote are
+server-side, so it sweeps `{ai_eng, gtm_eng} × {bay_area, remote}` = 4 queries: the
+`bay_area` spec anchors `San Francisco, CA` with a 50-mile radius (covers Menlo Park,
+Sunnyvale, Santa Clara, San Jose, ...); the `remote` spec is US-remote. The downstream
+`matches_location` gate (widened to the greater Bay Area) narrows output for `--location
+sf`/`remote`.
+
+**Recall-first.** The board `search_term` is a comprehensive boolean-OR per track; there is
+**no client-side title filter by default** (that would drop off-vocabulary titles like
+"Member of Technical Staff"). Precision is the downstream two-layer filter's job.
+`--title-filter` opts into the tighter net; `--broad` widens the search vocabulary.
+
+Registered but **not** in `ENABLED_SOURCES` (prove-first). Run explicitly:
+
+```bash
+python3 -m lib.sources.jobspy --track ai_eng --limit 50
+python3 -m lib.find_roles --sources jobspy --location both --hours-old 168
+python3 -m lib.sources.jobspy --sites indeed,google --limit 25   # drop the flaky boards
+```
+
 ## Later adapters
 
 - **HN** (`lib/sources/hn.py`, Plan 3) — official HN API → `hn_whoishiring_post` signals with real `title`/`description`/`role_hint`.
-- **JobSpy** (`lib/sources/jobspy.py`, Plan 4) — `python-jobspy` library → `job_posting` signals across boards (Indeed/Google/ZipRecruiter first). Where the two-layer filter (`2-filtering.md`) earns its keep.
 - **Greenhouse / Lever** (`lib/sources/greenhouse.py`, `lib/sources/lever.py`) — same ATS
   funnel as Ashby. Greenhouse skews enterprise (use targeted board tokens, not broad
   aggregation); Lever is mid. Deferred until Ashby is proven.
