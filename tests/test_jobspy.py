@@ -130,6 +130,22 @@ def test_fetch_sorts_newest_first_and_caps_limit():
     assert [s.date_posted for s in out] == ["2026-07-12", "2026-07-08"]
 
 
+def test_fetch_cleans_nan_missing_values():
+    # Real JobSpy returns a DataFrame whose empty cells become float('nan'); those must
+    # be coerced to absent so normalize() doesn't crash (registrable_domain on a float).
+    nan = float("nan")
+    adapter = _remote_only(scraper=lambda **k: [_jobspy_row(
+        company_url_direct=nan, company_url=nan, company_num_employees=nan,
+        min_amount=nan, max_amount=nan, is_remote=nan)])
+    out = adapter.fetch(_Q())
+    assert len(out) == 1
+    s = out[0]
+    assert s.domain == ""          # NaN urls coerced -> "" (was: AttributeError)
+    assert s.headcount == ""
+    assert s.salary == ""          # NaN amounts -> no salary string
+    assert s.is_remote == ""       # NaN bool -> "" (not "nan")
+
+
 def test_fetch_tolerates_combo_failure():
     def flaky(**k):
         if k["location"] == "United States":

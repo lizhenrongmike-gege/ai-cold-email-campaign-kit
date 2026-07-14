@@ -74,6 +74,22 @@ def _default_scraper():
     return scrape_jobs
 
 
+def _is_missing(value):
+    """True for None and pandas missing markers (NaN/NaT are not equal to themselves)."""
+    if value is None:
+        return True
+    try:
+        return bool(value != value)
+    except Exception:
+        return False
+
+
+def _clean_row(row):
+    """JobSpy returns a DataFrame; to_dict fills empty cells with float('nan')/NaT, which
+    are truthy and break the `.get() or ...` logic and _str below. Coerce them to None."""
+    return {k: (None if _is_missing(v) else v) for k, v in row.items()}
+
+
 def _str(value):
     return "" if value is None else str(value)
 
@@ -164,7 +180,8 @@ class JobSpyAdapter:
         except Exception as e:                               # one board/combo must not fail the sweep
             print(f"[jobspy] combo failed ({spec.label}, {term[:24]}...): {e}")
             return []
-        return result.to_dict("records") if hasattr(result, "to_dict") else list(result)
+        rows = result.to_dict("records") if hasattr(result, "to_dict") else list(result)
+        return [_clean_row(r) for r in rows]
 
     def fetch(self, query):
         hours_old = getattr(query, "hours_old", self.hours_old)
