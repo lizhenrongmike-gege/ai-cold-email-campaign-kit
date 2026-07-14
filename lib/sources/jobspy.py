@@ -154,7 +154,10 @@ class JobSpyAdapter:
             track_hint=track_hint,
             location=_str(row.get("location")),
             is_remote=is_remote,
-            date_posted=_date_prefix(row.get("date_posted")),
+            # LinkedIn (and some boards) omit a per-row date, but scrape_jobs already
+            # constrained results to `hours_old` server-side — the row IS recent. Fall back
+            # to the capture date so the downstream recency gate doesn't drop a known-recent row.
+            date_posted=_date_prefix(row.get("date_posted")) or captured_date,
             job_type=_str(row.get("job_type")),
             salary=_salary(row),
             description=_str(row.get("description")),

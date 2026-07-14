@@ -124,9 +124,11 @@ Cloudflare and returns `403` from datacenter IPs (works from a residential IP or
 proxy); a blocked board degrades to 0 rows, never a crash. *LinkedIn* surfaces the best
 ICP-fit (actual startups) but its list view has **no description and sparse dates** — pass
 `--linkedin-fetch-description` to fetch each job page for the description (slower,
-more block-prone) so Layer 1/2 can judge the row. Note LinkedIn still often lacks a parseable
-`date_posted`, so the recency gate drops undated rows in the `find_roles` pipeline; a direct
-`lib.sources.jobspy` run (which appends everything to `signals.csv`) is the way to harvest them.
+more block-prone) so Layer 1/2 can judge the row. LinkedIn also omits a per-row
+`date_posted`, but `scrape_jobs` already constrained results to `hours_old` server-side, so the
+adapter **falls back to the capture date** for undated rows — they stay in the recency gate
+instead of being dropped. So `--sites linkedin --linkedin-fetch-description` yields judgeable,
+recency-passing rows end-to-end.
 
 Registered but **not** in `ENABLED_SOURCES` (prove-first). Run explicitly:
 

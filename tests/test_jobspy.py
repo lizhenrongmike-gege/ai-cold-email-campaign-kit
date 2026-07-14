@@ -56,6 +56,18 @@ def test_normalize_no_salary_when_no_amounts():
     assert s.salary == ""
 
 
+def test_normalize_date_falls_back_to_capture_date_when_missing():
+    # JobSpy filtered server-side by hours_old, so an undated row (e.g. LinkedIn) is still
+    # recent -> stamp the capture date so the recency gate keeps it.
+    s = JobSpyAdapter.normalize(_jobspy_row(date_posted=None), "2026-07-13")
+    assert s.date_posted == "2026-07-13"
+
+
+def test_normalize_keeps_real_date_when_present():
+    s = JobSpyAdapter.normalize(_jobspy_row(date_posted="2026-07-10"), "2026-07-13")
+    assert s.date_posted == "2026-07-10"
+
+
 def test_search_term_for_default_and_broad():
     base = search_term_for("ai_eng")
     assert '"AI engineer"' in base and "agentic" in base
