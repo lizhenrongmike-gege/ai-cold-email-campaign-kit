@@ -1,0 +1,144 @@
+"""
+JobSpy multi-board source adapter. Runs the maintained `python-jobspy` library across
+LinkedIn / Indeed / Google / ZipRecruiter and emits role-level HiringSignal records.
+
+Recall-first: a comprehensive board search term per track, no client-side title filter by
+default (the two-layer filter downstream is the precision layer). `python-jobspy` is
+lazy-imported so a missing package never breaks the registry / other sources.
+
+CLI:
+    python3 -m lib.sources.jobspy --track ai_eng --limit 50
+    python3 -m lib.sources.jobspy --sites indeed,google --limit 25
+    python3 -m lib.sources.jobspy --track ai_eng --title-filter --limit 25
+"""
+import argparse
+import re
+from dataclasses import dataclass
+from datetime import date
+
+from dotenv import load_dotenv
+
+from lib.contract import HiringSignal, DiscoveryQuery, registrable_domain
+from lib.discovery import run_discovery
+from lib.sources.ashby_jobs import union_keyword
+
+load_dotenv()
+
+DEFAULT_SITES = ["indeed", "google", "zip_recruiter", "linkedin"]
+DEFAULT_TRACKS = ["ai_eng", "gtm_eng"]
+
+SEARCH_TERM_BY_TRACK = {
+    "ai_eng": ('"AI engineer" OR "machine learning" OR "applied AI" OR LLM OR '
+               '"generative AI" OR agentic OR "AI agent" OR "forward deployed"'),
+    "gtm_eng": ('"go to market" OR "growth engineer" OR "revenue operations" OR revops OR '
+                '"sales engineer" OR "solutions engineer" OR "developer relations" OR '
+                '"developer advocate" OR "demand generation"'),
+}
+BROAD_SUFFIX = {
+    "ai_eng": (' OR "founding engineer" OR "member of technical staff" OR '
+               '"software engineer" OR "full stack"'),
+    "gtm_eng": ' OR "product manager" OR marketing OR "business development" OR BDR OR SDR',
+}
+
+
+@dataclass(frozen=True)
+class LocationSpec:
+    label: str
+    location: str
+    distance: int | None
+    is_remote: bool | None
+
+
+DEFAULT_LOCATION_SPECS = [
+    LocationSpec("bay_area", "San Francisco, CA", 50, None),
+    LocationSpec("remote", "United States", None, True),
+]
+
+
+def search_term_for(track, broad=False):
+    """Resolve the comprehensive board search term for a track (+broad vocabulary)."""
+    base = SEARCH_TERM_BY_TRACK.get(track or "", "")
+    if broad:
+        base += BROAD_SUFFIX.get(track or "", "")
+    return base
+
+
+def _default_scraper():
+    """Lazily load python-jobspy so a missing package never breaks module import."""
+    try:
+        from jobspy import scrape_jobs
+    except ImportError:
+        raise RuntimeError(
+            "python-jobspy not installed; run: pip install python-jobspy"
+        ) from None
+    return scrape_jobs
+
+
+def _str(value):
+    return "" if value is None else str(value)
+
+
+def _date_prefix(value):
+    return _str(value)[:10] if value else ""
+
+
+def _salary(row):
+    lo, hi = row.get("min_amount"), row.get("max_amount")
+    cur = row.get("currency") or "USD"
+    interval = row.get("interval")
+    if lo and hi:
+        base = f"{cur} {lo}-{hi}"
+        return f"{base} / {interval}" if interval else base
+    if lo:
+        return f"{cur} {lo}+"
+    return ""
+
+
+class JobSpyAdapter:
+    name = "jobspy"
+
+    def __init__(self, search_terms, location_specs=None, sites=None,
+                 hours_old=168, results_per_query=25, max_results=None,
+                 title_regex=None, captured_date=None, track_hint="",
+                 country_indeed="usa", scraper=None):
+        self.search_terms = list(search_terms)
+        self.location_specs = location_specs or DEFAULT_LOCATION_SPECS
+        self.sites = sites or list(DEFAULT_SITES)
+        self.hours_old = hours_old
+        self.results_per_query = results_per_query
+        self.max_results = max_results
+        self.title_pattern = re.compile(title_regex, re.I) if title_regex else None
+        self.captured_date = captured_date or date.today().isoformat()
+        self.track_hint = track_hint
+        self.country_indeed = country_indeed
+        self._scraper = scraper  # None -> lazy scrape_jobs
+
+    @staticmethod
+    def normalize(row, captured_date, track_hint=""):
+        is_remote_val = row.get("is_remote")
+        is_remote = (
+            "true" if is_remote_val is True
+            else ("false" if is_remote_val is False else "")
+        )
+        raw_notes = " | ".join(_str(p) for p in [
+            row.get("site"), row.get("company_industry"), row.get("id"),
+        ] if p)
+        return HiringSignal(
+            source="jobspy",
+            signal_type="job_posting",
+            company=_str(row.get("company")),
+            signal_url=_str(row.get("job_url_direct") or row.get("job_url")),
+            captured_date=captured_date,
+            domain=registrable_domain(
+                row.get("company_url_direct") or row.get("company_url") or ""),
+            title=_str(row.get("title")),
+            track_hint=track_hint,
+            location=_str(row.get("location")),
+            is_remote=is_remote,
+            date_posted=_date_prefix(row.get("date_posted")),
+            job_type=_str(row.get("job_type")),
+            salary=_salary(row),
+            description=_str(row.get("description")),
+            headcount=_str(row.get("company_num_employees")),
+            raw_notes=raw_notes,
+        )
