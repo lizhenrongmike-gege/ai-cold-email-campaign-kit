@@ -7,7 +7,10 @@ import re
 _SF_RE = re.compile(
     r"san francisco|\bsf\b|bay area|palo alto|south bay|mountain view|"
     r"menlo park|sunnyvale|santa clara|san jose|cupertino|redwood city|"
-    r"san mateo|los altos|foster city",
+    r"san mateo|los altos|foster city|"
+    # East Bay + remaining peninsula hubs within the 50mi bay_area fetch radius
+    r"oakland|berkeley|emeryville|alameda|fremont|hayward|milpitas|"
+    r"daly city|san bruno|millbrae|burlingame|campbell|los gatos",
     re.I,
 )
 

@@ -113,7 +113,7 @@ orchestrator untouched and matches the daily both-tracks/both-locations sweep by
 
 | Label | `location` | `distance` | `is_remote` | Targets |
 |---|---|---|---|---|
-| `bay_area` | `"San Francisco, CA"` | `50` (mi) | `None` | SF + peninsula/South Bay: Menlo Park, Palo Alto, Mountain View, Sunnyvale, Santa Clara, San Jose, Cupertino, Redwood City (all within ~50 mi) |
+| `bay_area` | `"San Francisco, CA"` | `50` (mi) | `None` | SF + peninsula/South Bay/East Bay (all within ~50 mi): Menlo Park, Palo Alto, Mountain View, Sunnyvale, Santa Clara, San Jose, Cupertino, Redwood City, plus East Bay hubs Oakland, Berkeley, Emeryville, Fremont — 50 mi from SF cannot reach San Jose without also covering the East Bay, so the gate accepts both |
 | `remote` | `"United States"` | `None` | `True` | US-remote roles |
 
 `distance` applies to Indeed / LinkedIn / ZipRecruiter / Glassdoor. For the Google board the
@@ -128,7 +128,9 @@ add the peninsula/South Bay hubs the radius now surfaces:
 
 ```
 san francisco|\bsf\b|bay area|palo alto|south bay|mountain view|menlo park|
-sunnyvale|santa clara|san jose|cupertino|redwood city|san mateo|los altos|foster city
+sunnyvale|santa clara|san jose|cupertino|redwood city|san mateo|los altos|foster city|
+oakland|berkeley|emeryville|alameda|fremont|hayward|milpitas|
+daly city|san bruno|millbrae|burlingame|campbell|los gatos
 ```
 
 This benefits Ashby too (same gate). Existing `test_location_filter.py` cases (London/Berlin
@@ -222,9 +224,10 @@ normalized title** — unchanged.
 
 ```python
 def _jobspy_factory(query, broad=False):
+    tracks = getattr(query, "tracks", []) or DEFAULT_TRACKS
     return JobSpyAdapter(
-        search_terms=[SEARCH_TERM_BY_TRACK[t] for t in (query.tracks or DEFAULT_TRACKS)],
-        broad=broad,                       # widens the board search term (§6)
+        # search_term_for(t, broad) bakes in the broad suffix and .get()s safely
+        search_terms=[search_term_for(t, broad) for t in tracks],
         title_regex=None,                  # title filter OFF by default (§6)
         hours_old=getattr(query, "hours_old", 168),
         max_results=getattr(query, "limit", None),

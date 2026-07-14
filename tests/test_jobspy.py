@@ -1,7 +1,11 @@
+import argparse
+
 import pytest
 
 from lib.contract import compute_dedupe_key
-from lib.sources.jobspy import JobSpyAdapter, search_term_for, DEFAULT_TRACKS
+from lib.sources.jobspy import (
+    JobSpyAdapter, LocationSpec, build_cli_adapter, search_term_for, DEFAULT_TRACKS,
+)
 
 
 def _jobspy_row(**overrides):
@@ -58,9 +62,6 @@ def test_search_term_for_default_and_broad():
     broad = search_term_for("ai_eng", broad=True)
     assert broad.startswith(base) and "member of technical staff" in broad.lower()
     assert DEFAULT_TRACKS == ["ai_eng", "gtm_eng"]
-
-
-from lib.sources.jobspy import LocationSpec
 
 
 class _Q:
@@ -152,10 +153,6 @@ def test_default_scraper_missing_dep(monkeypatch):
     import lib.sources.jobspy as mod
     with pytest.raises(RuntimeError, match="python-jobspy not installed"):
         mod._default_scraper()
-
-
-import argparse
-from lib.sources.jobspy import build_cli_adapter
 
 
 def _args(**over):

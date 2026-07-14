@@ -34,6 +34,17 @@ def test_sf_mode_accepts_greater_bay_area():
         assert matches_location(_sig(location=city), "sf") is True, city
 
 
+def test_sf_mode_accepts_east_bay_and_more_peninsula():
+    for city in ["Oakland, CA", "Berkeley, CA", "Emeryville, CA", "Fremont, CA",
+                 "Hayward, CA", "Daly City, CA", "Burlingame, CA", "Campbell, CA"]:
+        assert matches_location(_sig(location=city), "sf") is True, city
+
+
 def test_sf_mode_still_rejects_non_bay_area():
     assert matches_location(_sig(location="London"), "sf") is False
     assert matches_location(_sig(location="Berlin", is_remote="true"), "sf") is False
+
+
+def test_sf_mode_rejects_other_california_cities():
+    for city in ["Los Angeles, CA", "San Diego, CA", "Sacramento, CA"]:
+        assert matches_location(_sig(location=city), "sf") is False, city
