@@ -3,6 +3,7 @@ Source registry for the multi-source sweep. Adding a source is: write its adapte
 add one entry to _FACTORIES. The orchestrator and gates never change.
 """
 from lib.sources.ashby_jobs import AshbyJobsAdapter, union_keyword
+from lib.sources.jobspy import JobSpyAdapter, search_term_for, DEFAULT_TRACKS
 
 
 def _ashby_factory(query, broad=False):
@@ -14,12 +15,23 @@ def _ashby_factory(query, broad=False):
     )
 
 
+def _jobspy_factory(query, broad=False):
+    tracks = getattr(query, "tracks", []) or DEFAULT_TRACKS
+    return JobSpyAdapter(
+        search_terms=[search_term_for(t, broad) for t in tracks],
+        title_regex=None,                       # recall-first: precision is downstream
+        hours_old=getattr(query, "hours_old", 168),
+        max_results=getattr(query, "limit", None),
+    )
+
+
 _FACTORIES = {
     "ashby_jobs": _ashby_factory,
-    # add future sources here: "jobspy": _jobspy_factory, "linkedin": _linkedin_factory, ...
+    "jobspy": _jobspy_factory,
+    # add future sources here: "greenhouse": _greenhouse_factory, ...
 }
 
-ENABLED_SOURCES = ["ashby_jobs"]
+ENABLED_SOURCES = ["ashby_jobs"]  # jobspy is registered but prove-first: run via --sources jobspy
 
 
 def build_adapters(query, sources=None, broad=False):
