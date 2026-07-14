@@ -4,7 +4,12 @@ Layer 2 refines fuzzy cases (e.g. non-US remote).
 """
 import re
 
-_SF_RE = re.compile(r"san francisco|\bsf\b|bay area|palo alto|south bay|mountain view", re.I)
+_SF_RE = re.compile(
+    r"san francisco|\bsf\b|bay area|palo alto|south bay|mountain view|"
+    r"menlo park|sunnyvale|santa clara|san jose|cupertino|redwood city|"
+    r"san mateo|los altos|foster city",
+    re.I,
+)
 
 
 def _is_remote(signal):

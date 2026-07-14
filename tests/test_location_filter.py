@@ -26,3 +26,14 @@ def test_both_mode():
     assert matches_location(_sig(location="San Francisco"), "both") is True              # sf
     assert matches_location(_sig(location="London", is_remote="false"), "both") is False
     assert matches_location(_sig(location="", is_remote=""), "both") is False
+
+
+def test_sf_mode_accepts_greater_bay_area():
+    for city in ["Sunnyvale, CA", "Menlo Park, CA", "San Jose, CA",
+                 "Santa Clara, CA", "Redwood City, CA", "Cupertino, CA"]:
+        assert matches_location(_sig(location=city), "sf") is True, city
+
+
+def test_sf_mode_still_rejects_non_bay_area():
+    assert matches_location(_sig(location="London"), "sf") is False
+    assert matches_location(_sig(location="Berlin", is_remote="true"), "sf") is False
