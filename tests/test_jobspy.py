@@ -152,3 +152,36 @@ def test_default_scraper_missing_dep(monkeypatch):
     import lib.sources.jobspy as mod
     with pytest.raises(RuntimeError, match="python-jobspy not installed"):
         mod._default_scraper()
+
+
+import argparse
+from lib.sources.jobspy import build_cli_adapter
+
+
+def _args(**over):
+    base = dict(track=None, search_term=None, sites="indeed,google",
+                hours_old=168, distance=40, results_per_query=25, limit=50,
+                broad=False, title_filter=False)
+    base.update(over)
+    return argparse.Namespace(**base)
+
+
+def test_build_cli_adapter_both_tracks_no_title_filter():
+    ad = build_cli_adapter(_args())
+    assert len(ad.search_terms) == 2                         # both tracks
+    assert ad.sites == ["indeed", "google"]
+    assert ad.title_pattern is None                          # off by default
+    bay = [s for s in ad.location_specs if s.label == "bay_area"][0]
+    assert bay.distance == 40                                # --distance wired
+
+
+def test_build_cli_adapter_single_track_with_title_filter():
+    ad = build_cli_adapter(_args(track="ai_eng", title_filter=True, broad=True))
+    assert len(ad.search_terms) == 1
+    assert ad.title_pattern is not None                      # --title-filter opts in
+    assert ad.track_hint == "ai_eng"
+
+
+def test_build_cli_adapter_search_term_override():
+    ad = build_cli_adapter(_args(search_term="forward deployed engineer"))
+    assert ad.search_terms == ["forward deployed engineer"]

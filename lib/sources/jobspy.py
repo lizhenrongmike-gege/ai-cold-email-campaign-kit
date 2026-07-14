@@ -185,3 +185,53 @@ class JobSpyAdapter:
             signals = [s for s in signals if self.title_pattern.search(s.title or "")]
         signals.sort(key=lambda s: s.date_posted, reverse=True)  # freshest first
         return signals[:limit]
+
+
+def build_cli_adapter(args):
+    """Wire parsed CLI args into a JobSpyAdapter (unit-testable, no network)."""
+    tracks = [args.track] if args.track else DEFAULT_TRACKS
+    if args.search_term:
+        search_terms = [args.search_term]
+    else:
+        search_terms = [search_term_for(t, args.broad) for t in tracks]
+    title_regex = union_keyword(tracks, args.broad) if args.title_filter else None
+    sites = [s.strip() for s in args.sites.split(",") if s.strip()]
+    specs = [
+        LocationSpec("bay_area", "San Francisco, CA", args.distance, None),
+        LocationSpec("remote", "United States", None, True),
+    ]
+    return JobSpyAdapter(
+        search_terms=search_terms, location_specs=specs, sites=sites,
+        hours_old=args.hours_old, results_per_query=args.results_per_query,
+        max_results=args.limit, title_regex=title_regex,
+        track_hint=args.track or "",
+    )
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(
+        description="Pull jobs across boards via JobSpy -> outputs/signals.csv"
+    )
+    ap.add_argument("--track", choices=["ai_eng", "gtm_eng"], default=None,
+                    help="Narrow to one profile; sets its search term + track_hint. "
+                         "Omit to sweep both tracks.")
+    ap.add_argument("--search-term", default=None,
+                    help="Override the per-track search term(s) with a single term.")
+    ap.add_argument("--sites", default=",".join(DEFAULT_SITES),
+                    help="Comma list of boards (default: indeed,google,zip_recruiter,linkedin).")
+    ap.add_argument("--hours-old", type=int, default=168, help="Recency window (default 168 = 7d).")
+    ap.add_argument("--distance", type=int, default=50, help="Radius (mi) for the bay_area sweep.")
+    ap.add_argument("--results-per-query", type=int, default=25, help="Per-quadrant recall.")
+    ap.add_argument("--limit", type=int, default=50, help="Source-total cap on freshest rows.")
+    ap.add_argument("--broad", action="store_true", help="Widen the board search term (Tier-B vocab).")
+    ap.add_argument("--title-filter", action="store_true",
+                    help="Opt into the client-side title regex net (off by default).")
+    args = ap.parse_args()
+
+    adapter = build_cli_adapter(args)
+    query = DiscoveryQuery(
+        tracks=[args.track] if args.track else [], locations=[],
+        hours_old=args.hours_old, limit=args.limit,
+    )
+    new = run_discovery(adapter, query, adapter.captured_date)
+    print(f"[1] DISCOVER (jobspy): {len(new)} new signals -> outputs/signals.csv")
