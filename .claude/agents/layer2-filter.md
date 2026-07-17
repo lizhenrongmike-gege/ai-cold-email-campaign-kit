@@ -7,7 +7,7 @@ description: >
   (strong/possible/edge), hard-rejecting experience floors ≥3 years, seniority, and track/
   stage non-fits — then written to a ranked outputs/roles-<date>.md. Keeps the heavy
   JD-reading out of the main thread. Draft-only; this agent never contacts anyone.
-model: opus
+model: sonnet
 tools: Read, Write, Bash, Grep
 ---
 
