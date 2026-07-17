@@ -90,6 +90,16 @@ def _clean_row(row):
     return {k: (None if _is_missing(v) else v) for k, v in row.items()}
 
 
+_MD_ESCAPE_RE = re.compile(r"\\([-+*_.#()\[\]!`~>])")
+
+
+def _demarkdown(text):
+    """LinkedIn JDs arrive as escaped markdown (e.g. '3\\+ years', '2\\-5 yrs'). The backslash
+    breaks Layer 1's experience-floor regex, so 3+/5+ YOE roles slip past the deterministic
+    reject. Unescape punctuation so the gates (and the drafter) see clean text."""
+    return _MD_ESCAPE_RE.sub(r"\1", text or "")
+
+
 def _str(value):
     return "" if value is None else str(value)
 
@@ -160,7 +170,7 @@ class JobSpyAdapter:
             date_posted=_date_prefix(row.get("date_posted")) or captured_date,
             job_type=_str(row.get("job_type")),
             salary=_salary(row),
-            description=_str(row.get("description")),
+            description=_demarkdown(_str(row.get("description"))),
             headcount=_str(row.get("company_num_employees")),
             raw_notes=raw_notes,
         )

@@ -56,6 +56,21 @@ def test_normalize_no_salary_when_no_amounts():
     assert s.salary == ""
 
 
+def test_normalize_unescapes_markdown_year_floor():
+    s = JobSpyAdapter.normalize(
+        _jobspy_row(description=r"Requirements: 3\+ years of experience with LLMs."), "2026-07-16")
+    assert "3+ years" in s.description and "\\" not in s.description
+
+
+def test_layer1_rejects_escaped_year_floor_after_normalize():
+    from lib.filters.layer1 import classify_layer1
+    s = JobSpyAdapter.normalize(
+        _jobspy_row(title="AI Engineer",
+                    description=r"About us. Requirements: 5\+ years of professional experience building ML systems."),
+        "2026-07-16")
+    assert classify_layer1(s).action == "reject"   # escaped 5\+ years now caught
+
+
 def test_normalize_date_falls_back_to_capture_date_when_missing():
     # JobSpy filtered server-side by hours_old, so an undated row (e.g. LinkedIn) is still
     # recent -> stamp the capture date so the recency gate keeps it.
