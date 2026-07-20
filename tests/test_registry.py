@@ -24,6 +24,17 @@ def test_unknown_source_raises():
         build_adapters(_q(["ai_eng"]), sources=["linkedin"])
 
 
+def test_build_apify_yc_adapter():
+    [ad] = build_adapters(_q(["ai_eng", "gtm_eng"]), sources=["apify_yc_jobs"])
+    assert ad.name == "apify_yc_jobs"          # factory registered; builds without a live Apify call
+
+
+def test_build_all_three_sources():
+    names = [a.name for a in build_adapters(_q(["ai_eng"]),
+                                            sources=["ashby_jobs", "jobspy", "apify_yc_jobs"])]
+    assert names == ["ashby_jobs", "jobspy", "apify_yc_jobs"]
+
+
 def test_build_jobspy_adapter_both_tracks_recall_first():
     [ad] = build_adapters(_q(["ai_eng", "gtm_eng"]), sources=["jobspy"])
     assert ad.name == "jobspy"

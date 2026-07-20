@@ -1,0 +1,100 @@
+# Stage 1 Runbook — how to run the sweeps
+
+Stage 1 = **discover role postings → gate them → `outputs/candidates.csv`**. Three ways to
+kick it off, simplest first. All of them end at `candidates.csv`; then Layer 2 (the fit pass)
+turns that into `outputs/roles-<date>.md`.
+
+---
+
+## 1. Presets — the simple way (start here)
+
+One command, **one knob** (`--hours-old`). Every other search parameter (sources, tracks,
+boards, locations, keywords) is baked into the preset.
+
+```bash
+python3 -m lib.sweep <preset> --hours-old <N>
+```
+
+| preset  | sweeps | 
+|---------|--------|
+| `all`   | Ashby + JobSpy + apify_yc, both tracks (ai_eng + gtm_eng) |
+| `ashby` | Ashby only |
+| `jobspy`| JobSpy only (Indeed/Google/ZipRecruiter/LinkedIn, fast — no LinkedIn deep-fetch) |
+| `yc`    | apify_yc (YC Work-at-a-Startup) only |
+
+```bash
+python3 -m lib.sweep all --hours-old 72     # everything, last 72 hours
+python3 -m lib.sweep yc  --hours-old 168    # YC only, last 7 days
+python3 -m lib.sweep jobspy                 # JobSpy only, default 168h (7 days)
+```
+
+`--hours-old` is the **only** tunable: `24` = last day, `72` = 3 days, `168` = 7 days (default).
+
+---
+
+## 2. What a sweep actually does
+
+```
+DISCOVER (each source) → dedupe vs outputs/seen.csv → recency + location + Layer-1 gates
+   → outputs/candidates.csv
+```
+
+- **Idempotent:** re-running only surfaces *new* roles (the seen-store dedupes across runs).
+- **Layer 1** (deterministic) is applied here: cuts clean-senior titles and ≥3-yr experience
+  floors, boosts early-career. What lands in `candidates.csv` has already passed it.
+- **Next step (Layer 2, the agent fit pass):** dispatch the `layer2-filter` subagent on
+  `candidates.csv`, or follow `find-roles.md` — output is a ranked `outputs/roles-<date>.md`.
+
+---
+
+## 3. Power mode — per-source CLIs (full control, ad-hoc)
+
+Use these when you want to override the baked preset config (specific boards, wider net,
+LinkedIn deep-fetch, a specific YC batch). Each **appends to `outputs/signals.csv`**.
+
+```bash
+# JobSpy — pick boards, widen, or pull LinkedIn descriptions (slower)
+python3 -m lib.sources.jobspy --track ai_eng --sites indeed,linkedin \
+        --linkedin-fetch-description --hours-old 168 --limit 50
+
+# Ashby — topic net across all departments; --broad widens recall
+python3 -m lib.sources.ashby_jobs --track ai_eng --broad --limit 50
+
+# apify_yc — keyword search across the YC job ecosystem (spends Apify credits)
+python3 -m lib.sources.apify_yc_jobs --track ai_eng --search-query "AI agent" --limit 25
+
+# YC company scout (free, company-level, pick the batch yourself)
+python3 -m lib.sources.yc --batch summer-2026 --max-team-size 15 --hiring-only
+```
+
+---
+
+## 4. Multi-source with explicit control — `find_roles`
+
+Presets are thin wrappers over this. Use it directly when you want a custom **source list**
+plus `--location` / `--track` / `--broad`:
+
+```bash
+python3 -m lib.find_roles --sources jobspy,ashby_jobs --location both --hours-old 168
+python3 -m lib.find_roles --sources jobspy --track ai_eng --location sf --broad
+```
+
+Flags: `--sources` (comma list; default = enabled), `--location` (`both`/`remote`/`sf`),
+`--track` (`ai_eng`/`gtm_eng`; default both), `--hours-old`, `--limit`, `--broad`.
+
+---
+
+## Which do I use?
+
+| I want… | Command |
+|---|---|
+| Everything, last N hours | `python3 -m lib.sweep all --hours-old N` |
+| One source, baked config | `python3 -m lib.sweep {ashby,jobspy,yc} --hours-old N` |
+| Custom boards / deep LinkedIn / a specific YC batch | the per-source CLI (§3) |
+| Custom source list + track/location | `python3 -m lib.find_roles --sources … --location … --track …` |
+
+## Cost & speed notes
+- **apify_yc / `yc` preset spends Apify credits** (paid, needs `APIFY_API_TOKEN`). Ashby and
+  JobSpy are free.
+- The `all` and `jobspy` presets run JobSpy **fast** (no LinkedIn deep-fetch). For full LinkedIn
+  descriptions use the JobSpy power CLI with `--linkedin-fetch-description` (slower, ~minutes).
