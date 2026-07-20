@@ -31,8 +31,10 @@ PRESETS = {
 }
 
 
-def run_preset(name, hours_old=168, discover=run_discovery, signals_path=None, out_dir=None):
-    """Run a named preset; `hours_old` is the only per-call tunable. Returns (candidates_path, n).
+def run_preset(name, hours_old=168, since=None, new_only=False,
+               discover=run_discovery, signals_path=None, out_dir=None):
+    """Run a named preset. `hours_old` is the recency window; `since`/`new_only` optionally
+    restrict candidates to a capture batch (for a fresh Layer-2 pass). Returns (path, n).
 
     `signals_path`/`out_dir` are injectable for tests; production uses the defaults.
     """
@@ -47,5 +49,5 @@ def run_preset(name, hours_old=168, discover=run_discovery, signals_path=None, o
     return run_find_roles(
         sources=list(p.sources), tracks=list(p.tracks), broad=p.broad,
         limit=p.limit, hours_old=hours_old, location_mode="both",
-        discover=discover, **kw,
+        since=since, new_only=new_only, discover=discover, **kw,
     )

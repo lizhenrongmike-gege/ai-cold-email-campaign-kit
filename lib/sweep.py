@@ -21,11 +21,17 @@ def main():
     ap.add_argument("preset", choices=sorted(PRESETS),
                     help="preset: " + ", ".join(sorted(PRESETS)))
     ap.add_argument("--hours-old", type=int, default=168,
-                    help="Recency window in hours (default 168 = 7 days). The only tunable.")
+                    help="Recency window in hours (default 168 = 7 days). The main tunable.")
+    ap.add_argument("--new-only", action="store_true",
+                    help="Candidates = only roles newly captured in THIS sweep (fresh Layer-2 batch).")
+    ap.add_argument("--since", default=None,
+                    help="Candidates = only roles first captured at/after this ISO time.")
     args = ap.parse_args()
 
-    path, n = run_preset(args.preset, hours_old=args.hours_old)
-    print(f"[sweep:{args.preset}] {n} candidates (last {args.hours_old}h) -> {path}")
+    path, n = run_preset(args.preset, hours_old=args.hours_old,
+                         since=args.since, new_only=args.new_only)
+    scope = " [new-only]" if args.new_only else (f" [since {args.since}]" if args.since else "")
+    print(f"[sweep:{args.preset}] {n} candidates (last {args.hours_old}h){scope} -> {path}")
     print("Next: Layer 2 — dispatch the layer2-filter subagent (or per find-roles.md) "
           "-> outputs/roles-<date>.md")
 

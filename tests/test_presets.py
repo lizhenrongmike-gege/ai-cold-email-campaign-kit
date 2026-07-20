@@ -44,6 +44,15 @@ def test_run_preset_unknown_raises():
         run_preset("nope", hours_old=24)
 
 
+def test_run_preset_passes_since_and_new_only(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(presets, "run_find_roles",
+                        lambda **kw: captured.update(kw) or ("candidates.csv", 0))
+    run_preset("all", hours_old=72, since="2026-07-19", new_only=True)
+    assert captured["since"] == "2026-07-19"
+    assert captured["new_only"] is True
+
+
 def test_run_preset_routes_via_registry_without_network(tmp_path):
     # end-to-end through the real registry+sweep (builds all 3 real adapters), but with an
     # injected discover so no adapter.fetch / network / Apify call happens.

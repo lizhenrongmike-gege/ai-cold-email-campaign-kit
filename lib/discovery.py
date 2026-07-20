@@ -21,6 +21,15 @@ def load_seen(path=None):
         return {r["dedupe_key"] for r in csv.DictReader(f)}
 
 
+def load_seen_map(path=None):
+    """dedupe_key -> first_seen (ISO capture time). Lets the gate tag/filter by capture batch."""
+    path = Path(path or SEEN)
+    if not path.exists():
+        return {}
+    with open(path, newline="") as f:
+        return {r["dedupe_key"]: r.get("first_seen", "") for r in csv.DictReader(f)}
+
+
 def filter_new(signals, seen_keys):
     new, batch = [], set()
     for s in signals:

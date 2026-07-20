@@ -52,3 +52,24 @@ def test_sweep_runs_each_adapter_via_injected_discover():
     q = DiscoveryQuery(tracks=["ai_eng", "gtm_eng"], locations=[], hours_old=168, limit=50)
     sweep(q, sources=["ashby_jobs"], broad=False, discover=fake_discover)
     assert calls == ["ashby_jobs"]
+
+
+def test_sweep_isolates_source_failure():
+    def flaky(adapter, query, captured):
+        if adapter.name == "jobspy":
+            raise RuntimeError("boom")
+        return [1, 2]                       # pretend 2 new signals
+
+    q = DiscoveryQuery(tracks=["ai_eng"], locations=[], hours_old=72, limit=50)
+    results = sweep(q, sources=["ashby_jobs", "jobspy"], broad=False, discover=flaky)
+    assert results["ashby_jobs"] == 2       # succeeded
+    assert results["jobspy"] is None        # failed, isolated — sweep did NOT raise
+
+
+def test_gather_since_filters_to_newest_batch():
+    a = _sig("AI Engineer");    a.dedupe_key = "k_old"
+    b = _sig("AI Engineer II"); b.dedupe_key = "k_new"
+    seen_map = {"k_old": "2026-07-10T09:00:00", "k_new": "2026-07-13T09:00:00"}
+    rows = gather_candidates([a, b], 168, "both", now=NOW, seen_map=seen_map, since="2026-07-13")
+    assert [r["title"] for r in rows] == ["AI Engineer II"]      # only the batch first-seen >= since
+    assert rows[0]["first_seen"] == "2026-07-13T09:00:00"        # first_seen column populated

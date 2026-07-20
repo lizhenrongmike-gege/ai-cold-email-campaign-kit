@@ -5,11 +5,11 @@ agent to finish with a Layer-2 fit pass (see find-roles.md). No Stage 3/4.
 """
 import argparse
 import csv
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from lib.contract import COLUMNS, DiscoveryQuery, to_row
-from lib.discovery import run_discovery
+from lib.discovery import run_discovery, load_seen_map
 from lib.filtering import SORT_RANK, load_signals
 from lib.filters.layer1 import classify_layer1
 from lib.filters.location import matches_location
@@ -18,18 +18,32 @@ from lib.sources.registry import build_adapters
 
 OUT = Path(__file__).resolve().parent.parent / "outputs"
 SIGNALS = OUT / "signals.csv"
-CANDIDATE_COLUMNS = COLUMNS + ["layer1_action", "layer1_label"]
+CANDIDATE_COLUMNS = COLUMNS + ["layer1_action", "layer1_label", "first_seen"]
 
 
-def sweep(query, sources=None, broad=False, discover=run_discovery):
-    """Run each enabled source adapter; each appends its new signals to signals.csv."""
-    captured = date.today().isoformat()
+def sweep(query, sources=None, broad=False, discover=run_discovery, captured=None):
+    """Run each source adapter, ISOLATING failures. One source raising (bad token, board
+    down) must not abort the sweep. Returns {source_name: n_new | None(=failed)}."""
+    captured = captured or datetime.now().isoformat(timespec="seconds")
+    results = {}
     for adapter in build_adapters(query, sources, broad):
-        discover(adapter, query, captured)
+        try:
+            new = discover(adapter, query, captured)
+            results[adapter.name] = len(new) if new is not None else 0
+        except Exception as e:
+            print(f"[sweep] source FAILED ({adapter.name}): {type(e).__name__}: {e}")
+            results[adapter.name] = None
+    return results
 
 
-def gather_candidates(signals, hours_old, location_mode, now=None):
-    """Apply recency + location + Layer 1 gates to role postings; return ranked rows."""
+def gather_candidates(signals, hours_old, location_mode, now=None, seen_map=None, since=None):
+    """Apply recency + location + Layer 1 gates to role postings; return ranked rows.
+
+    Each row is tagged with `first_seen` (capture time, from `seen_map`). When `since` is set,
+    only rows first captured at/after that ISO time survive — this is how Layer 2 targets the
+    newest batch instead of the whole recency window.
+    """
+    seen_map = seen_map or {}
     rows = []
     for s in signals:
         if s.signal_type != "job_posting":
@@ -38,6 +52,9 @@ def gather_candidates(signals, hours_old, location_mode, now=None):
             continue
         if not matches_location(s, location_mode):
             continue
+        first_seen = seen_map.get(s.dedupe_key, "")
+        if since and (not first_seen or first_seen < since):
+            continue                                                          # not in the target batch
         decision = classify_layer1(s)
         if decision.action == "reject":
             continue
@@ -45,6 +62,7 @@ def gather_candidates(signals, hours_old, location_mode, now=None):
         row.update(to_row(s))
         row["layer1_action"] = decision.action
         row["layer1_label"] = decision.label
+        row["first_seen"] = first_seen
         rows.append(row)
     rows.sort(key=lambda r: r.get("date_posted", ""), reverse=True)          # freshest first
     rows.sort(key=lambda r: SORT_RANK.get(r["layer1_action"], 9))            # boost->neutral->demote
@@ -64,12 +82,22 @@ def write_candidates(rows, out_dir=OUT):
 
 def run_find_roles(sources=None, hours_old=168, location_mode="both", tracks=None,
                    limit=200, broad=False, signals_path=SIGNALS, out_dir=OUT,
-                   discover=run_discovery):
+                   discover=run_discovery, since=None, new_only=False, seen_path=None):
     tracks = tracks or ["ai_eng", "gtm_eng"]
+    run_start = datetime.now().isoformat(timespec="seconds")
     query = DiscoveryQuery(tracks=tracks, locations=[], hours_old=hours_old, limit=limit)
-    sweep(query, sources, broad, discover=discover)
+    results = sweep(query, sources, broad, discover=discover, captured=run_start)
+
+    ok = " · ".join(f"{k}:{v}" for k, v in results.items() if v is not None)
+    failed = [k for k, v in results.items() if v is None]
+    print(f"[sweep] {ok or '(no sources)'}"
+          + (f" · FAILED: {', '.join(failed)}" if failed else ""))
+
+    if new_only:                                   # only what THIS sweep newly captured
+        since = run_start
     signals = load_signals(signals_path)
-    rows = gather_candidates(signals, hours_old, location_mode)
+    seen_map = load_seen_map(seen_path)
+    rows = gather_candidates(signals, hours_old, location_mode, seen_map=seen_map, since=since)
     return write_candidates(rows, out_dir), len(rows)
 
 
@@ -84,6 +112,11 @@ if __name__ == "__main__":
                     help="Optional: narrow to one profile. Default sweeps both.")
     ap.add_argument("--limit", type=int, default=200, help="Freshest N candidates per source.")
     ap.add_argument("--broad", action="store_true", help="Widen the title net (more recall).")
+    ap.add_argument("--since", default=None,
+                    help="Only candidates first captured at/after this ISO time "
+                         "(e.g. 2026-07-19 or 2026-07-19T14:00:00).")
+    ap.add_argument("--new-only", action="store_true",
+                    help="Only roles newly captured in THIS sweep (shorthand for --since <run start>).")
     args = ap.parse_args()
 
     sources = [s.strip() for s in args.sources.split(",") if s.strip()] or None
@@ -91,6 +124,7 @@ if __name__ == "__main__":
     path, n = run_find_roles(
         sources=sources, hours_old=args.hours_old, location_mode=args.location,
         tracks=tracks, limit=args.limit, broad=args.broad,
+        since=args.since, new_only=args.new_only,
     )
     print(f"[find-roles] {n} candidates -> {path}")
     print("Next: agent applies Layer 2 per find-roles.md -> outputs/roles-<date>.md")

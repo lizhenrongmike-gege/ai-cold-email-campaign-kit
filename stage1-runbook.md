@@ -39,11 +39,30 @@ DISCOVER (each source) → dedupe vs outputs/seen.csv → recency + location + L
    → outputs/candidates.csv
 ```
 
-- **Idempotent:** re-running only surfaces *new* roles (the seen-store dedupes across runs).
+- **Append + dedup:** each source appends its survivors to `outputs/signals.csv`; dedup is by
+  `dedupe_key` (company+title) against `seen.csv` — across prior runs *and* across the other
+  sources in the same run (the same role on Indeed + LinkedIn collapses to one).
+- **Failure-isolated:** sources run one after another, each wrapped so that **one source failing
+  (bad Apify token, board down) does not abort the sweep** — it logs `FAILED` and the others still
+  finish. The run prints a per-source summary, e.g. `[sweep] ashby_jobs:12 · jobspy:30 · FAILED: apify_yc_jobs`.
 - **Layer 1** (deterministic) is applied here: cuts clean-senior titles and ≥3-yr experience
   floors, boosts early-career. What lands in `candidates.csv` has already passed it.
 - **Next step (Layer 2, the agent fit pass):** dispatch the `layer2-filter` subagent on
   `candidates.csv`, or follow `find-roles.md` — output is a ranked `outputs/roles-<date>.md`.
+
+### Screening only the newest batch (not the whole window)
+
+By default `candidates.csv` is a rolling snapshot of *every* role posted within `--hours-old`,
+so re-running re-surfaces still-recent roles to Layer 2. To screen only fresh roles instead:
+
+```bash
+python3 -m lib.sweep all --hours-old 72 --new-only      # only roles NEWLY captured in THIS sweep
+python3 -m lib.sweep all --since 2026-07-19T09:00        # only roles first captured at/after a time
+```
+
+Each candidate is tagged with a `first_seen` capture time; `--new-only` keeps just this run's new
+captures (ideal for a daily Layer-2 pass), and `--since <ISO>` keeps everything captured since a
+given moment. Both flags also exist on `python3 -m lib.find_roles`.
 
 ---
 
