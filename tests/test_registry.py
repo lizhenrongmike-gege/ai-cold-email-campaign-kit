@@ -24,6 +24,11 @@ def test_unknown_source_raises():
         build_adapters(_q(["ai_eng"]), sources=["linkedin"])
 
 
+def test_jobspy_sweep_default_enriches_linkedin():
+    [ad] = build_adapters(_q(["ai_eng"]), sources=["jobspy"])
+    assert ad.linkedin_fetch_description is True   # sweep/preset default pulls LinkedIn JDs
+
+
 def test_build_apify_yc_adapter():
     [ad] = build_adapters(_q(["ai_eng", "gtm_eng"]), sources=["apify_yc_jobs"])
     assert ad.name == "apify_yc_jobs"          # factory registered; builds without a live Apify call

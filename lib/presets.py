@@ -22,7 +22,7 @@ class Preset:
 
 
 PRESETS = {
-    # one-sweep-everything: Ashby + JobSpy (fast, no LinkedIn deep-fetch) + apify_yc
+    # one-sweep-everything: Ashby + JobSpy (LinkedIn JDs enriched by default) + apify_yc
     "all":    Preset(sources=["ashby_jobs", "jobspy", "apify_yc_jobs"], limit=200),
     # single-source sweeps (same config, run one board family on its own)
     "ashby":  Preset(sources=["ashby_jobs"]),

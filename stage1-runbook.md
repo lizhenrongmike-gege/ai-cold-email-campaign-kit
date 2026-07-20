@@ -19,7 +19,7 @@ python3 -m lib.sweep <preset> --hours-old <N>
 |---------|--------|
 | `all`   | Ashby + JobSpy + apify_yc, both tracks (ai_eng + gtm_eng) |
 | `ashby` | Ashby only |
-| `jobspy`| JobSpy only (Indeed/Google/ZipRecruiter/LinkedIn, fast — no LinkedIn deep-fetch) |
+| `jobspy`| JobSpy only (Indeed/Google/LinkedIn; LinkedIn JDs enriched by default — slower, ~minutes) |
 | `yc`    | apify_yc (YC Work-at-a-Startup) only |
 
 ```bash
@@ -122,5 +122,6 @@ Flags: `--sources` (comma list; default = enabled), `--location` (`both`/`remote
 ## Cost & speed notes
 - **apify_yc / `yc` preset spends Apify credits** (paid, needs `APIFY_API_TOKEN`). Ashby and
   JobSpy are free.
-- The `all` and `jobspy` presets run JobSpy **fast** (no LinkedIn deep-fetch). For full LinkedIn
-  descriptions use the JobSpy power CLI with `--linkedin-fetch-description` (slower, ~minutes).
+- The `all` and `jobspy` presets **enrich LinkedIn JDs by default** (so Layer 1/2 can judge those
+  rows) — this makes the sweep slower (~minutes, more block-prone). For a quick, LinkedIn-shallow
+  run use the JobSpy power CLI *without* `--linkedin-fetch-description`.

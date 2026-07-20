@@ -27,6 +27,8 @@ def _jobspy_factory(query, broad=False):
         title_regex=None,                       # recall-first: precision is downstream
         hours_old=getattr(query, "hours_old", 168),
         max_results=getattr(query, "limit", None),
+        linkedin_fetch_description=True,        # sweep default: LinkedIn rows carry a JD so
+                                                # Layer 1/2 can judge them (slower; block-prone)
     )
 
 
