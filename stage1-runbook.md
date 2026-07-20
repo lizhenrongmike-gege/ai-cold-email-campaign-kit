@@ -42,9 +42,16 @@ DISCOVER (each source) → dedupe vs outputs/seen.csv → recency + location + L
 - **Append + dedup:** each source appends its survivors to `outputs/signals.csv`; dedup is by
   `dedupe_key` (company+title) against `seen.csv` — across prior runs *and* across the other
   sources in the same run (the same role on Indeed + LinkedIn collapses to one).
-- **Failure-isolated:** sources run one after another, each wrapped so that **one source failing
-  (bad Apify token, board down) does not abort the sweep** — it logs `FAILED` and the others still
-  finish. The run prints a per-source summary, e.g. `[sweep] ashby_jobs:12 · jobspy:30 · FAILED: apify_yc_jobs`.
+- **Failure-isolated + live progress:** sources run one after another and **stream progress** so a
+  long run is obviously alive (Ashby pulls ~3,161 boards and can take a few minutes). One source
+  failing (bad Apify token, board down) logs `FAILED` and the others still finish:
+  ```
+  [sweep] (1/3) ashby_jobs: fetching…
+  [sweep] ashby_jobs: 14 new (96s)
+  [sweep] (2/3) jobspy: fetching…
+  [sweep] jobspy: 31 new (48s)
+  [sweep] (3/3) apify_yc_jobs: FAILED after 2s (RuntimeError: no credits)
+  ```
 - **Layer 1** (deterministic) is applied here: cuts clean-senior titles and ≥3-yr experience
   floors, boosts early-career. What lands in `candidates.csv` has already passed it.
 - **Next step (Layer 2, the agent fit pass):** dispatch the `layer2-filter` subagent on

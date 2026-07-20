@@ -66,6 +66,13 @@ def test_sweep_isolates_source_failure():
     assert results["jobspy"] is None        # failed, isolated — sweep did NOT raise
 
 
+def test_sweep_emits_progress(capsys):
+    q = DiscoveryQuery(tracks=["ai_eng"], locations=[], hours_old=72, limit=50)
+    sweep(q, sources=["ashby_jobs"], broad=False, discover=lambda a, qq, c: [])
+    out = capsys.readouterr().out
+    assert "ashby_jobs" in out and "fetching" in out          # a live heartbeat is printed
+
+
 def test_gather_since_filters_to_newest_batch():
     a = _sig("AI Engineer");    a.dedupe_key = "k_old"
     b = _sig("AI Engineer II"); b.dedupe_key = "k_new"

@@ -5,6 +5,7 @@ agent to finish with a Layer-2 fit pass (see find-roles.md). No Stage 3/4.
 """
 import argparse
 import csv
+import time
 from datetime import date, datetime
 from pathlib import Path
 
@@ -26,12 +27,18 @@ def sweep(query, sources=None, broad=False, discover=run_discovery, captured=Non
     down) must not abort the sweep. Returns {source_name: n_new | None(=failed)}."""
     captured = captured or datetime.now().isoformat(timespec="seconds")
     results = {}
-    for adapter in build_adapters(query, sources, broad):
+    adapters = build_adapters(query, sources, broad)
+    for i, adapter in enumerate(adapters, 1):
+        print(f"[sweep] ({i}/{len(adapters)}) {adapter.name}: fetching…", flush=True)
+        t0 = time.perf_counter()
         try:
             new = discover(adapter, query, captured)
-            results[adapter.name] = len(new) if new is not None else 0
+            n = len(new) if new is not None else 0
+            results[adapter.name] = n
+            print(f"[sweep] {adapter.name}: {n} new ({time.perf_counter() - t0:.0f}s)", flush=True)
         except Exception as e:
-            print(f"[sweep] source FAILED ({adapter.name}): {type(e).__name__}: {e}")
+            print(f"[sweep] {adapter.name}: FAILED after {time.perf_counter() - t0:.0f}s "
+                  f"({type(e).__name__}: {e})", flush=True)
             results[adapter.name] = None
     return results
 
