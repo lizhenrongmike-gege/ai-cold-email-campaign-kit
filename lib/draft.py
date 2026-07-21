@@ -15,7 +15,7 @@ WORKLIST_COLUMNS = [
     "company", "domain", "role_title", "apply_url", "track", "fit_label", "dedupe_key",
     # company context (Apify; funding from Apollo)
     "what_they_build", "team_size", "batch", "recent_hook", "hook_source_url",
-    "latest_funding", "last_raised_at",
+    "latest_funding", "last_raised_at", "jd_text",
     # person (Apollo reveal)
     "first_name", "last_name", "person_title", "is_founder", "email", "email_status",
     "email_catchall", "person_linkedin", "apollo_contact_id",
@@ -38,6 +38,7 @@ class ContactRecord:
     hook_source_url: str = ""
     latest_funding: str = ""
     last_raised_at: str = ""
+    jd_text: str = ""
     first_name: str = ""
     last_name: str = ""
     person_title: str = ""
