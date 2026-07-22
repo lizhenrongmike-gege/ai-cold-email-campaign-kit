@@ -56,3 +56,17 @@ def test_strategize_rejects_person_angle_when_no_person_signal():
     c = _client_returning({**GOOD, "angle": "person"})
     with pytest.raises(ValueError):
         strategize("STRAT", "CARD", "BANK", ["AgentTriage"], 1, False, client=c)
+
+
+def test_strategize_rejects_bool_chosen_proof():
+    # bool is a subclass of int in Python; True must not be accepted as index 1.
+    c = _client_returning({**GOOD, "chosen_proof": True})
+    with pytest.raises(ValueError):
+        strategize("STRAT", "CARD", "BANK", ["AgentTriage"], 2, True, client=c)
+
+
+def test_strategize_rejects_null_problem_frame():
+    # JSON null parses back to None; None must be treated as empty, not as a truthy string.
+    c = _client_returning({**GOOD, "problem_frame": None})
+    with pytest.raises(ValueError):
+        strategize("STRAT", "CARD", "BANK", ["AgentTriage"], 1, True, client=c)

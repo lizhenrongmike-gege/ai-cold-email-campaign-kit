@@ -45,11 +45,11 @@ def strategize(strategy_doc, card_prompt, bank_prompt, artifact_names, n_bullets
         raise ValueError(f"Strategist returned invalid angle: {angle!r}")
     if angle == "person" and not person_available:
         raise ValueError("Strategist chose 'person' angle with no person signal available")
-    if not isinstance(plan.get("chosen_proof"), int) or not (0 <= plan["chosen_proof"] < n_bullets):
+    if type(plan.get("chosen_proof")) is not int or not (0 <= plan["chosen_proof"] < n_bullets):
         raise ValueError(f"chosen_proof out of range: {plan.get('chosen_proof')!r}")
     if plan.get("chosen_artifact") not in artifact_names:
         raise ValueError(f"chosen_artifact not in bank: {plan.get('chosen_artifact')!r}")
     for k in ("problem_frame", "bridge_line"):
-        if not str(plan.get(k, "")).strip():
+        if not str(plan.get(k) or "").strip():
             raise ValueError(f"Strategist returned empty {k}")
     return plan
