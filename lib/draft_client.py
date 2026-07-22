@@ -13,3 +13,23 @@ def write_note(out_dir, track, company, subject, body, meta):
     header = f"<!-- DRAFT ONLY — review before sending. to: {to} ({conf}) · role: {role} -->"
     path.write_text(f"{header}\n\nSubject: {subject}\n\n{body}\n")
     return path
+
+
+from email.mime.text import MIMEText
+
+
+def _build_mime(subject, body, to):
+    msg = MIMEText(body)
+    msg["To"] = to
+    msg["Subject"] = subject
+    return msg.as_bytes()
+
+
+def push_gmail_draft(subject, body, to, *, drafter=None):
+    """Create a Gmail DRAFT (never a send) for the note. `drafter` is injected for tests; the live
+    adapter (Gmail API drafts().create for lizhenrong1718@gmail.com) is wired in lib/gmail_auth.py."""
+    mime = _build_mime(subject, body, to)
+    if drafter is None:
+        from lib.gmail_auth import gmail_drafter
+        drafter = gmail_drafter()
+    drafter(mime)
