@@ -2,6 +2,8 @@ from lib import search
 
 
 def test_vertex_search_normalizes_hits(monkeypatch):
+    monkeypatch.setenv("VERTEX_PROJECT_ID", "p")
+    monkeypatch.setenv("VERTEX_ENGINE_ID", "e")
     # Fake the discoveryengine search + the Haiku extractor so no live calls happen.
     def _fake_raw_search(query):
         return [{"title": "Dana on evals", "snippet": "flaky agent evals are hard",
@@ -16,6 +18,15 @@ def test_vertex_search_normalizes_hits(monkeypatch):
     out = search.vertex_search("Acme AI", "Dana Lee")
     assert out["person_recent_signal"] == "posted on flaky agent evals"
     assert out["sources"]["person_recent_signal"].startswith("https://x.com")
+
+
+def test_vertex_search_returns_empty_when_unconfigured(monkeypatch):
+    monkeypatch.delenv("VERTEX_PROJECT_ID", raising=False)
+    monkeypatch.delenv("VERTEX_ENGINE_ID", raising=False)
+    called = []
+    monkeypatch.setattr(search, "_raw_vertex_search", lambda q: called.append(q) or [])
+    assert search.vertex_search("Acme AI", "Dana Lee") == {}
+    assert called == []      # no live search attempted without creds
 
 
 def test_founder_queries_person_and_company():

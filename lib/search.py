@@ -71,8 +71,11 @@ def _extract_enrichment(company, person, hits, client=None):
 
 
 def vertex_search(company, person):
-    query = f"{company} {person} recent announcement OR post OR launch OR funding".strip()
-    hits = _raw_vertex_search(query)
+    """Founder research via Vertex AI Search + Haiku extraction. Returns {} when Vertex is not
+    configured or nothing genuine is found — never fabricates."""
+    if not (os.environ.get("VERTEX_PROJECT_ID") and os.environ.get("VERTEX_ENGINE_ID")):
+        return {}
+    hits = _search_founder(company, person, _raw_vertex_search)
     if not hits:
         return {}
     return _extract_enrichment(company, person, hits)
