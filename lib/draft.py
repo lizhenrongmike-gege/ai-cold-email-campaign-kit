@@ -112,15 +112,27 @@ def _persist_plan(out_dir, track, company, plan):
 
 
 def run_draft(worklist_path, profile_path, framework_path, strategy_path, out_dir, cap=10, *,
-              build_card=None, strategize_fn=None, generate=None, push=None):
-    """Enrich -> strategize -> write. Draft-only, capped. Every boundary is injectable for tests."""
+              web=None, build_card=None, strategize_fn=None, generate=None, push=None):
+    """Enrich -> strategize -> write. Draft-only, capped. Every boundary is injectable for tests.
+
+    web: tri-state controlling the founder-research search adapter used when build_card is not
+    injected. None = auto (resolve_search picks vertex_search if VERTEX_* env vars are set, else
+    noop_search); True = force vertex_search; False = force noop_search (offline). Ignored when
+    build_card is injected.
+    """
     from lib.profile import load_profile
     from lib.draft_client import write_note
     if build_card is None:
         from lib.enrich.signalcard import build_signalcard
         from lib.llm.normalize import distill_jd_mandate
-        from lib.search import noop_search
-        build_card = lambda r: build_signalcard(r, distill=distill_jd_mandate, search=noop_search)
+        from lib import search as search_mod
+        if web is False:
+            search = search_mod.noop_search
+        elif web is True:
+            search = search_mod.vertex_search
+        else:
+            search = search_mod.resolve_search()
+        build_card = lambda r: build_signalcard(r, distill=distill_jd_mandate, search=search)
     if strategize_fn is None:
         from lib.llm.strategist import strategize as strategize_fn
     if generate is None:
@@ -161,11 +173,14 @@ if __name__ == "__main__":
     ap.add_argument("--out-dir", default=str(Path(__file__).resolve().parent.parent / "outputs"))
     ap.add_argument("--cap", type=int, default=10)
     ap.add_argument("--gmail", action="store_true", help="also push a Gmail draft per note (draft-only)")
+    ap.add_argument("--no-web", action="store_true",
+                    help="skip live founder research (offline noop search)")
     args = ap.parse_args()
     push = None
     if args.gmail:
         from lib.draft_client import push_gmail_draft
         push = push_gmail_draft
+    web = False if args.no_web else None
     paths = run_draft(args.worklist, args.profile, args.framework, args.strategy, args.out_dir,
-                      cap=args.cap, push=push)
+                      cap=args.cap, web=web, push=push)
     print(f"[4] DRAFT: wrote {len(paths)} note(s) + plan(s) -> {args.out_dir}/<track>/ [DRAFT ONLY]")

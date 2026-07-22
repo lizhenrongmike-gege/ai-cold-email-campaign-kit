@@ -9,6 +9,7 @@ build_writer_brief -> generate_note -> write_note), and only the three LLM leaf 
 neutralized, by monkeypatching the attributes on the SOURCE modules that lib.draft's deferred
 `from X import Y` statements read from at call time. lib.search.noop_search is left real (it makes
 no live calls; it just returns {}), so this test makes no network/API calls.
+web=False pins the offline noop_search so this stays true even when Vertex creds are in .env.
 """
 import json
 
@@ -45,6 +46,7 @@ def test_run_draft_real_default_wiring(tmp_path, monkeypatch):
         framework_path="4-note-framework.md",
         strategy_path="4-strategy.md",
         out_dir=tmp_path,
+        web=False,
     )
 
     assert len(paths) == 1

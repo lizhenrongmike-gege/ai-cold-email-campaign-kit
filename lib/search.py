@@ -8,6 +8,13 @@ def noop_search(company, person):
     return {}
 
 
+def resolve_search():
+    """Pick the live founder-research adapter when Vertex is configured; else the offline noop."""
+    if os.environ.get("VERTEX_PROJECT_ID") and os.environ.get("VERTEX_ENGINE_ID"):
+        return vertex_search
+    return noop_search
+
+
 def _founder_queries(company, person):
     """Targeted founder-research queries: the founder's OWN recent public voice first, then company
     events. X/LinkedIn come through the public-web engine via site-scoped terms — no dedicated

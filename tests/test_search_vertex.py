@@ -70,3 +70,15 @@ def test_search_founder_caps_at_eight():
 
     hits = search._search_founder("Acme", "Dana", fake_raw)   # 2 queries * 6 = 12 unique
     assert len(hits) == 8
+
+
+def test_resolve_search_picks_vertex_when_configured(monkeypatch):
+    monkeypatch.setenv("VERTEX_PROJECT_ID", "p")
+    monkeypatch.setenv("VERTEX_ENGINE_ID", "e")
+    assert search.resolve_search() is search.vertex_search
+
+
+def test_resolve_search_falls_back_to_noop(monkeypatch):
+    monkeypatch.delenv("VERTEX_PROJECT_ID", raising=False)
+    monkeypatch.delenv("VERTEX_ENGINE_ID", raising=False)
+    assert search.resolve_search() is search.noop_search
