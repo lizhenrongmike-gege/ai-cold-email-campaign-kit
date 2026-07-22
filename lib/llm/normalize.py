@@ -31,8 +31,13 @@ def distill_jd_mandate(jd_text, client=None):
 _EXTRACT_SYSTEM = (
     "From the search hits, extract ONLY genuinely-supported fields for a cold email. Return JSON: "
     '{"why_now": "", "product_friction": "", "person_recent_signal": "", "person_built": "", '
-    '"sources": {}}. Leave a field empty unless a hit clearly supports it — NEVER fabricate. Put the '
-    "supporting URL in sources keyed by field name.")
+    '"sources": {}}. Field meanings: '
+    "person_recent_signal = the founder's OWN recent public words/opinion/post (their voice, ~1 line); "
+    "person_built = what this person personally built or shipped before (their track record); "
+    "why_now = a company-level trigger (funding, launch, hiring surge); "
+    "product_friction = a concrete friction in their product or stack. "
+    "Leave a field empty unless a hit clearly supports it — NEVER fabricate or infer beyond the hit. "
+    "Put the supporting URL in sources keyed by field name.")
 
 
 def extract_enrichment(company, person, hits, client=None):

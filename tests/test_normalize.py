@@ -61,6 +61,17 @@ class _FakeClientMalformedJson:
         return _FakeClientMalformedJson._Messages(self)
 
 
+def test_extract_sends_founder_voice_prompt():
+    c = _FakeClient()      # its create() records kwargs and returns "owns lead routing..."
+    hits = [{"title": "t", "snippet": "s", "url": "https://x.com/d/1"}]
+    extract_enrichment("Acme AI", "Dana Lee", hits, client=c)
+    sys_text = c.calls[0]["system"][0]["text"]
+    assert "person_recent_signal" in sys_text
+    assert "own recent public" in sys_text.lower()       # founder's own voice, not company news
+    assert "person_built" in sys_text
+    assert "never fabricate" in sys_text.lower()
+
+
 def test_extract_enrichment_returns_empty_dict_on_malformed_json():
     # Braces are present (so the find/rfind slice is non-empty) but the slice isn't valid JSON —
     # extract_enrichment must not let json.JSONDecodeError escape; it should degrade to {}.
