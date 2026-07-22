@@ -8,6 +8,24 @@ def noop_search(company, person):
     return {}
 
 
+def _founder_queries(company, person):
+    """Targeted founder-research queries: the founder's OWN recent public voice first, then company
+    events. X/LinkedIn come through the public-web engine via site-scoped terms — no dedicated
+    scraper (Phase 2). The person query is skipped when no person is known."""
+    company, person = company.strip(), person.strip()
+    queries = []
+    if person:
+        queries.append(
+            f'"{person}" {company} (site:x.com OR site:twitter.com OR site:linkedin.com '
+            f'OR podcast OR interview OR blog) recent post OR thread'
+        )
+    queries.append(
+        f'"{company}" (launch OR announcement OR funding OR "now hiring" OR changelog '
+        f'OR incident OR outage) recent'
+    )
+    return queries
+
+
 def _raw_vertex_search(query):
     """Query Vertex AI Search; return a list of {title, snippet, url}. Thin adapter."""
     from google.cloud import discoveryengine_v1 as de
