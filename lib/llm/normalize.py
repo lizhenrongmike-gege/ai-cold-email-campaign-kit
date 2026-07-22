@@ -1,4 +1,6 @@
 """Cheap Haiku normalization. distill_jd_mandate: full JD -> one-line 'what this hire owns'."""
+import json
+
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -24,3 +26,28 @@ def distill_jd_mandate(jd_text, client=None):
         messages=[{"role": "user", "content": jd_text}],
     )
     return next(b.text for b in resp.content if b.type == "text").strip()
+
+
+_EXTRACT_SYSTEM = (
+    "From the search hits, extract ONLY genuinely-supported fields for a cold email. Return JSON: "
+    '{"why_now": "", "product_friction": "", "person_recent_signal": "", "person_built": "", '
+    '"sources": {}}. Leave a field empty unless a hit clearly supports it — NEVER fabricate. Put the '
+    "supporting URL in sources keyed by field name.")
+
+
+def extract_enrichment(company, person, hits, client=None):
+    if not hits:
+        return {}
+    if client is None:
+        import anthropic
+        client = anthropic.Anthropic()
+    payload = json.dumps({"company": company, "person": person, "hits": hits})
+    resp = client.messages.create(
+        model=MODEL,
+        max_tokens=600,
+        system=[{"type": "text", "text": _EXTRACT_SYSTEM, "cache_control": {"type": "ephemeral"}}],
+        messages=[{"role": "user", "content": payload}],
+    )
+    text = next(b.text for b in resp.content if b.type == "text")
+    i, j = text.find("{"), text.rfind("}")
+    return json.loads(text[i:j + 1]) if i != -1 and j != -1 else {}
