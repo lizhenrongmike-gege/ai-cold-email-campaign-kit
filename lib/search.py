@@ -47,6 +47,22 @@ def _raw_vertex_search(query):
     return hits
 
 
+def _search_founder(company, person, raw_search):
+    """Run each founder-research query through raw_search, merge hits, de-dupe by URL (then title),
+    cap the merged list at 8 to bound cost/prompt size."""
+    seen, merged = set(), []
+    for query in _founder_queries(company, person):
+        for hit in raw_search(query):
+            key = hit.get("url") or hit.get("title", "")
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            merged.append(hit)
+            if len(merged) >= 8:
+                return merged
+    return merged
+
+
 def _extract_enrichment(company, person, hits, client=None):
     """Haiku: turn raw search hits into best-effort card fields. Never fabricate — empty if nothing
     genuine is found."""

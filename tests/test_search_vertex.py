@@ -32,3 +32,30 @@ def test_founder_queries_skips_person_when_absent():
     qs = search._founder_queries("Acme AI", "")
     assert len(qs) == 1
     assert "Acme AI" in qs[0]
+
+
+def test_search_founder_merges_and_dedupes():
+    calls = []
+
+    def fake_raw(query):
+        calls.append(query)
+        # person query returns a post; company query repeats it + adds one new hit
+        if "x.com" in query:
+            return [{"title": "Dana on evals", "snippet": "evals are broken",
+                     "url": "https://x.com/dana/1"}]
+        return [{"title": "Dana on evals", "snippet": "dup", "url": "https://x.com/dana/1"},
+                {"title": "Acme raises seed", "snippet": "", "url": "https://tc.com/acme"}]
+
+    hits = search._search_founder("Acme AI", "Dana Lee", fake_raw)
+    assert len(calls) == 2                                   # both queries ran
+    urls = [h["url"] for h in hits]
+    assert urls == ["https://x.com/dana/1", "https://tc.com/acme"]   # deduped, order preserved
+
+
+def test_search_founder_caps_at_eight():
+    def fake_raw(query):
+        return [{"title": f"t{i}", "snippet": "", "url": f"https://e/{query[:3]}/{i}"}
+                for i in range(6)]
+
+    hits = search._search_founder("Acme", "Dana", fake_raw)   # 2 queries * 6 = 12 unique
+    assert len(hits) == 8
