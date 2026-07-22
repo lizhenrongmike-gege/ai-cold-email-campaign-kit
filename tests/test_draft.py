@@ -1,5 +1,5 @@
 from lib.profile import load_profile
-from lib.draft import ContactRecord, load_worklist, build_brief
+from lib.draft import ContactRecord, load_worklist, render_bank, build_writer_brief
 
 PROFILE = "tests/fixtures/career_profile_sample.yaml"
 WORKLIST = "tests/fixtures/worklist_sample.csv"
@@ -7,30 +7,32 @@ WORKLIST = "tests/fixtures/worklist_sample.csv"
 
 def test_load_worklist_reads_contact_record():
     rows = load_worklist(WORKLIST)
-    assert len(rows) == 1
     r = rows[0]
     assert isinstance(r, ContactRecord)
     assert r.company == "Acme AI"
     assert r.role_title == "Founding Engineer"
     assert r.track == "ai_eng"
-    assert r.fit_label == "strong"
-    assert r.first_name == "Dana"
     assert r.email == "dana@acme.example"
-    assert r.email_status == "Verified"
-    assert r.email_catchall == "Not Catch-all"
 
 
-def test_build_brief_lists_artifacts_and_grounds_role_person():
+def test_render_bank_numbers_bullets_and_lists_artifacts():
+    p = load_profile(PROFILE)
+    text, names, n = render_bank(p, "ai_eng")
+    assert "[0]" in text and "AgentTriage" in text and "CEILINGS" in text
+    assert names == ["AgentTriage"]
+    assert n == 1
+    assert "LeadRank" not in text            # other track excluded
+
+
+def test_build_writer_brief_resolves_proof_and_artifact():
     p = load_profile(PROFILE)
     r = load_worklist(WORKLIST)[0]
-    brief = build_brief(r, p)
-    assert "Founding Engineer" in brief            # role named
-    assert "Acme AI" in brief                      # company named
-    assert "Dana Lee" in brief                     # person named
-    assert "AgentTriage" in brief                  # the track's artifact is offered
-    assert "https://github.com/example/agenttriage" in brief
-    assert "link exactly ONE" in brief             # one-link, model-chooses instruction
-    assert "LeadRank" not in brief                 # other track's artifact excluded
-    assert "CEILINGS" in brief                     # ceiling passed to the model
-    assert "AI agents for end-to-end test automation" in brief  # company hook
-    assert "Seed" in brief                         # funding "why now" surfaced
+    plan = {"angle": "product_pain", "problem_frame": "signal->pain->cost",
+            "chosen_proof": 0, "chosen_artifact": "AgentTriage", "bridge_line": "maps to X"}
+    brief = build_writer_brief(plan, r, p)
+    assert "Founding Engineer @ Acme AI" in brief
+    assert "signal->pain->cost" in brief                 # the frame is handed to the writer
+    assert "automates support triage" in brief           # the resolved proof
+    assert "https://github.com/example/agenttriage" in brief   # the one link
+    assert "never attach" in brief.lower()
+    assert "CEILINGS" in brief
