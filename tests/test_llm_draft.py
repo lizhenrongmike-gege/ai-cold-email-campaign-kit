@@ -35,11 +35,11 @@ def test_generate_note_parses_subject_and_body_even_with_fences():
     assert out["body"].startswith("Hi Jason")
 
 
-def test_generate_note_uses_opus_caches_framework_and_sends_brief():
+def test_generate_note_uses_sonnet_caches_framework_and_sends_brief():
     client = _FakeClient()
     generate_note("FRAMEWORK TEXT", "BRIEF TEXT", client=client)
     call = client.calls[0]
-    assert call["model"] == "claude-opus-4-8"
+    assert call["model"] == "claude-sonnet-5"
     assert call["system"][0]["text"] == "FRAMEWORK TEXT"
     assert call["system"][0]["cache_control"] == {"type": "ephemeral"}
     assert "json" in call["system"][1]["text"].lower()   # JSON-only reinforcement

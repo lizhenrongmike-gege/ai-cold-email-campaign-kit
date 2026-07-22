@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-MODEL = "claude-opus-4-8"
+MODEL = "claude-sonnet-5"
 _JSON_ONLY = 'Respond with ONLY a JSON object: {"subject": "...", "body": "..."} — no code fences, no commentary.'
 
 
