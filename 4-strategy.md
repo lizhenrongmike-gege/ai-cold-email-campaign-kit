@@ -10,8 +10,10 @@ the company + person) and my proof bank. Output JSON only:
   Best for technical/engineering roles.
 - `growth_signal` — a macro trigger (funding / rapid hiring / expansion, from WHY-NOW) and the strain it
   *usually* creates. Best for growth/GTM/sales roles.
-- `person` — their genuine recent post or public work (PERSON — RECENT / BUILT). Only if those are
-  present; land the shared problem peer-to-peer.
+- `person` — their genuine recent public work or opinion (PERSON — RECENT / BUILT, sourced from live
+  founder research). Only when present; prefer it when a real founder POV is available — it lands the
+  shared problem peer-to-peer. Fields listed under SOURCES are citation-backed; treat unlisted person
+  fields as weaker. Never quote or paraphrase a post that is not in the SignalCard.
 
 ## problem_frame — the shape that makes a hook land
 Write it as **specific signal → the pain it implies → a hedged, general consequence.** A felt tension,

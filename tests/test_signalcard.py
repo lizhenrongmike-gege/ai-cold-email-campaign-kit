@@ -26,3 +26,17 @@ def test_build_signalcard_merges_search_enrichment():
     card = build_signalcard(REC, distill=_distill, search=_search)
     assert card.person_recent_signal == "posted on flaky agent evals"
     assert card.sources["person_recent_signal"].startswith("https://x.com")
+
+
+def test_to_prompt_lists_sourced_fields():
+    def _search(company, person):
+        return {"person_recent_signal": "argues agent evals are broken",
+                "sources": {"person_recent_signal": "https://x.com/danalee/status/1"}}
+    card = build_signalcard(REC, distill=_distill, search=_search)
+    p = card.to_prompt()
+    assert "SOURCES: person_recent_signal" in p
+
+
+def test_to_prompt_omits_sources_when_empty():
+    card = build_signalcard(REC, distill=_distill, search=lambda c, p: {})
+    assert "SOURCES:" not in card.to_prompt()

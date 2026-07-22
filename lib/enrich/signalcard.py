@@ -26,7 +26,7 @@ class SignalCard:
     def to_prompt(self):
         def val(x):
             return x.strip() if x and x.strip() else "(none observed)"
-        return "\n".join([
+        lines = [
             f"COMPANY: {self.company} — {self.value_prop}",
             f"STAGE: {self.stage}",
             f"WHY-NOW: {val(self.why_now)}",
@@ -34,7 +34,10 @@ class SignalCard:
             f"PRODUCT FRICTION: {val(self.product_friction)}",
             f"PERSON — RECENT: {val(self.person_recent_signal)}",
             f"PERSON — BUILT: {val(self.person_built)}",
-        ])
+        ]
+        if self.sources:
+            lines.append(f"SOURCES: {', '.join(sorted(self.sources))}")
+        return "\n".join(lines)
 
 
 def _stage(r):
