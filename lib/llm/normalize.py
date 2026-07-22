@@ -50,4 +50,9 @@ def extract_enrichment(company, person, hits, client=None):
     )
     text = next(b.text for b in resp.content if b.type == "text")
     i, j = text.find("{"), text.rfind("}")
-    return json.loads(text[i:j + 1]) if i != -1 and j != -1 else {}
+    if i == -1 or j == -1:
+        return {}
+    try:
+        return json.loads(text[i:j + 1])
+    except json.JSONDecodeError:
+        return {}
