@@ -82,3 +82,10 @@ def test_resolve_search_falls_back_to_noop(monkeypatch):
     monkeypatch.delenv("VERTEX_PROJECT_ID", raising=False)
     monkeypatch.delenv("VERTEX_ENGINE_ID", raising=False)
     assert search.resolve_search() is search.noop_search
+
+
+def test_resolve_search_offline_by_default_in_tests():
+    # No env management here on purpose: the autouse _no_vertex_creds guard (tests/conftest.py) must
+    # make the baseline creds-free, so resolve_search() is offline even when the developer's .env
+    # holds VERTEX_* creds. This test fails if that guard is removed and creds leak in.
+    assert search.resolve_search() is search.noop_search
