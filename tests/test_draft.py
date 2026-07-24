@@ -42,6 +42,7 @@ def test_render_bank_handles_unlinked_artifact():
     p = load_profile(PROFILE)
     bank, names, n = render_bank(p, "ai_eng")
     assert "AgentTriage" in bank
-    # an unlinked artifact appears with no dangling URL text
+    # an unlinked artifact is an equal citizen: it appears in the RENDERED bank, not just the name list
     assert "NoLinkProof" in names          # fixture adds an unlinked artifact
+    assert "NoLinkProof" in bank           # ...and it is actually rendered, not filtered out
     assert "— \n" not in bank and "—  —" not in bank   # no empty-url artifacts left dangling
