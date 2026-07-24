@@ -1,8 +1,6 @@
-"""Stage 4 Strategist — one Sonnet call: SignalCard + proof bank -> validated OutreachPlan.
-
-Framing and proof-selection are merged (they are coupled). Output is prompt-instructed JSON, parsed
-tolerantly (mirrors lib/llm/draft.py), then validated against the bank so a bad plan fails fast.
-"""
+"""Stage 4 Strategist - one Sonnet call: SignalCard v2 + proof bank -> validated OutreachPlan.
+Picks ONE candidate signal by role-fit (chosen_signal), then the one proof; JSON parsed tolerantly
+then validated so a bad plan fails fast."""
 import json
 
 from dotenv import load_dotenv
@@ -10,9 +8,8 @@ from dotenv import load_dotenv
 load_dotenv()
 
 MODEL = "claude-sonnet-5"
-_JSON_ONLY = ('Respond with ONLY a JSON object: {"angle": "...", "problem_frame": "...", '
-              '"chosen_proof": <int>, "chosen_artifact": "...", "bridge_line": "..."} — no fences.')
-_ANGLES = {"product_pain", "growth_signal", "person"}
+_JSON_ONLY = ('Respond with ONLY a JSON object: {"chosen_signal": <int>, "problem_frame": "...", '
+              '"chosen_proof": <int>, "chosen_artifact": "...", "bridge_line": "..."} - no fences.')
 
 
 def _extract_json(text):
@@ -22,30 +19,28 @@ def _extract_json(text):
     return json.loads(text[i:j + 1])
 
 
-def strategize(strategy_doc, card_prompt, bank_prompt, artifact_names, n_bullets,
-               person_available, client=None):
+def _int_in_range(x, n):
+    return type(x) is int and 0 <= x < n
+
+
+def strategize(strategy_doc, card_prompt, bank_prompt, artifact_names, n_bullets, n_signals,
+               client=None):
     if client is None:
         import anthropic
         client = anthropic.Anthropic()
     resp = client.messages.create(
-        model=MODEL,
-        max_tokens=2000,
-        thinking={"type": "adaptive"},
-        system=[
-            {"type": "text", "text": strategy_doc, "cache_control": {"type": "ephemeral"}},
-            {"type": "text", "text": _JSON_ONLY},
-        ],
-        messages=[{"role": "user", "content": f"SIGNALCARD:\n{card_prompt}\n\nMY PROOF BANK:\n{bank_prompt}"}],
+        model=MODEL, max_tokens=2000, thinking={"type": "adaptive"},
+        system=[{"type": "text", "text": strategy_doc, "cache_control": {"type": "ephemeral"}},
+                {"type": "text", "text": _JSON_ONLY}],
+        messages=[{"role": "user",
+                   "content": f"SIGNALCARD:\n{card_prompt}\n\nMY PROOF BANK:\n{bank_prompt}"}],
     )
     text = next(b.text for b in resp.content if b.type == "text")
     plan = _extract_json(text)
 
-    angle = plan.get("angle")
-    if angle not in _ANGLES:
-        raise ValueError(f"Strategist returned invalid angle: {angle!r}")
-    if angle == "person" and not person_available:
-        raise ValueError("Strategist chose 'person' angle with no person signal available")
-    if type(plan.get("chosen_proof")) is not int or not (0 <= plan["chosen_proof"] < n_bullets):
+    if not _int_in_range(plan.get("chosen_signal"), n_signals):
+        raise ValueError(f"chosen_signal out of range: {plan.get('chosen_signal')!r}")
+    if not _int_in_range(plan.get("chosen_proof"), n_bullets):
         raise ValueError(f"chosen_proof out of range: {plan.get('chosen_proof')!r}")
     if plan.get("chosen_artifact") not in artifact_names:
         raise ValueError(f"chosen_artifact not in bank: {plan.get('chosen_artifact')!r}")

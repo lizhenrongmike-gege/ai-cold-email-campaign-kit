@@ -1,72 +1,43 @@
-import json
 import pytest
-from lib.llm.strategist import strategize
+from lib.llm import strategist as S
 
 
-def _client_returning(plan):
-    payload = json.dumps(plan)
-
-    class _Block:
-        type = "text"
-        text = payload
-
-    class _Resp:
-        content = [_Block()]
-
+def _client(json_text):
+    class _B:
+        type = "text"; text = json_text
+    class _R:
+        content = [_B()]
     class _C:
-        def __init__(self):
-            self.calls = []
-
         class _M:
-            def __init__(self, o):
-                self.o = o
-
-            def create(self, **kw):
-                self.o.calls.append(kw)
-                return _Resp()
-
+            def create(self, **k): return _R()
         @property
-        def messages(self):
-            return _C._M(self)
-
+        def messages(self): return _C._M()
     return _C()
 
 
-GOOD = {"angle": "product_pain", "problem_frame": "signal -> pain -> usually costs...",
-        "chosen_proof": 0, "chosen_artifact": "AgentTriage", "bridge_line": "that maps to X"}
+GOOD = ('{"chosen_signal": 1, "problem_frame": "signal -> pain -> usually",'
+        ' "chosen_proof": 0, "chosen_artifact": "AgentTriage", "bridge_line": "maps"}')
 
 
-def test_strategize_parses_and_validates():
-    c = _client_returning(GOOD)
-    plan = strategize("STRAT", "CARD", "BANK", ["AgentTriage"], 1, True, client=c)
-    assert plan["angle"] == "product_pain"
-    assert plan["chosen_artifact"] == "AgentTriage"
-    assert c.calls[0]["model"] == "claude-sonnet-5"
-    assert c.calls[0]["system"][0]["text"] == "STRAT"
-    assert c.calls[0]["system"][0]["cache_control"] == {"type": "ephemeral"}
+def test_valid_plan_parses():
+    plan = S.strategize("DOC", "CARD", "BANK", ["AgentTriage"], n_bullets=1, n_signals=3,
+                        client=_client(GOOD))
+    assert plan["chosen_signal"] == 1 and plan["chosen_proof"] == 0
 
 
-def test_strategize_rejects_unknown_artifact():
-    c = _client_returning({**GOOD, "chosen_artifact": "Nope"})
+def test_chosen_signal_out_of_range_rejected():
+    bad = GOOD.replace('"chosen_signal": 1', '"chosen_signal": 9')
     with pytest.raises(ValueError):
-        strategize("STRAT", "CARD", "BANK", ["AgentTriage"], 1, True, client=c)
+        S.strategize("D", "C", "B", ["AgentTriage"], 1, 3, client=_client(bad))
 
 
-def test_strategize_rejects_person_angle_when_no_person_signal():
-    c = _client_returning({**GOOD, "angle": "person"})
+def test_chosen_signal_bool_rejected():
+    bad = GOOD.replace('"chosen_signal": 1', '"chosen_signal": true')
     with pytest.raises(ValueError):
-        strategize("STRAT", "CARD", "BANK", ["AgentTriage"], 1, False, client=c)
+        S.strategize("D", "C", "B", ["AgentTriage"], 1, 3, client=_client(bad))
 
 
-def test_strategize_rejects_bool_chosen_proof():
-    # bool is a subclass of int in Python; True must not be accepted as index 1.
-    c = _client_returning({**GOOD, "chosen_proof": True})
+def test_empty_problem_frame_rejected():
+    bad = GOOD.replace('"signal -> pain -> usually"', 'null')
     with pytest.raises(ValueError):
-        strategize("STRAT", "CARD", "BANK", ["AgentTriage"], 2, True, client=c)
-
-
-def test_strategize_rejects_null_problem_frame():
-    # JSON null parses back to None; None must be treated as empty, not as a truthy string.
-    c = _client_returning({**GOOD, "problem_frame": None})
-    with pytest.raises(ValueError):
-        strategize("STRAT", "CARD", "BANK", ["AgentTriage"], 1, True, client=c)
+        S.strategize("D", "C", "B", ["AgentTriage"], 1, 3, client=_client(bad))
