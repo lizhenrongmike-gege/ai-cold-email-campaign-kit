@@ -89,3 +89,25 @@ def test_resolve_search_offline_by_default_in_tests():
     # make the baseline creds-free, so resolve_search() is offline even when the developer's .env
     # holds VERTEX_* creds. This test fails if that guard is removed and creds leak in.
     assert search.resolve_search() is search.noop_search
+
+
+def test_web_posts_role_scoped_and_mapped(monkeypatch):
+    monkeypatch.setenv("VERTEX_PROJECT_ID", "p")
+    monkeypatch.setenv("VERTEX_ENGINE_ID", "e")
+    seen = []
+    def fake_raw(q):
+        seen.append(q)
+        return [{"title": "t", "snippet": f"snippet for {q[:12]}", "url": f"https://e/{len(seen)}"}]
+    from lib.enrich.posts import Post
+    posts = search.web_posts("Acme AI", ["outbound scaling", "lead routing"], search=fake_raw)
+    assert all(isinstance(p, Post) and p.source == "web" for p in posts)
+    assert any("outbound scaling" in q for q in seen)         # themes scope the queries
+    assert len({p.url for p in posts}) == len(posts)          # deduped by url
+
+
+def test_web_posts_unconfigured_returns_empty(monkeypatch):
+    monkeypatch.delenv("VERTEX_PROJECT_ID", raising=False)
+    monkeypatch.delenv("VERTEX_ENGINE_ID", raising=False)
+    called = []
+    assert search.web_posts("Acme", ["t"], search=lambda q: called.append(q) or []) == []
+    assert called == []

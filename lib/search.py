@@ -54,6 +54,27 @@ def _raw_vertex_search(query):
     return hits
 
 
+def web_posts(company, themes, *, search=None):
+    """Role-scoped web retrieval as Post items (source='web'). Empty when Vertex is unconfigured."""
+    from lib.enrich.posts import Post
+    if not (os.environ.get("VERTEX_PROJECT_ID") and os.environ.get("VERTEX_ENGINE_ID")):
+        return []
+    if search is None:
+        search = _raw_vertex_search
+    seen, posts = set(), []
+    for theme in (themes or [])[:2]:
+        for hit in search(f'"{company}" {theme}'):
+            url = hit.get("url", "")
+            if url in seen:
+                continue
+            seen.add(url)
+            posts.append(Post(text=hit.get("snippet", "") or hit.get("title", ""),
+                              url=url, source="web"))
+            if len(posts) >= 6:
+                return posts
+    return posts
+
+
 def _search_founder(company, person, raw_search):
     """Run each founder-research query through raw_search, merge hits, de-dupe by URL (then title),
     cap the merged list at 8 to bound cost/prompt size."""
