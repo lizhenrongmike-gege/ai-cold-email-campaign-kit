@@ -1,17 +1,18 @@
 import json
 from lib.draft import run_draft
-from lib.enrich.signalcard import SignalCard
+from lib.enrich.signalcard import Signal, SignalCard
 
 
 def _fake_card(record):
     return SignalCard(company=record.company, role_title=record.role_title, track=record.track,
-                      value_prop=record.what_they_build, stage="team 4, S25, Seed",
-                      why_now="Seed (2025-05-01)", jd_mandate="owns the eval platform")
+                      contact_name="Dana Lee", contact_title=record.person_title,
+                      is_founder=record.is_founder, jd_mandate="owns the eval platform",
+                      themes=["evals"], signals=[])
 
 
-def _fake_strategize(strategy, card_prompt, bank, names, n, person_available):
+def _fake_strategize(strategy, card_prompt, bank, names, n_bullets, n_signals):
     assert "AgentTriage" in bank            # the real bank reached the Strategist
-    return {"angle": "product_pain", "problem_frame": "signal -> pain -> usually costs",
+    return {"chosen_signal": 0, "problem_frame": "signal -> pain -> usually costs",
             "chosen_proof": 0, "chosen_artifact": names[0], "bridge_line": "maps to X"}
 
 
@@ -36,7 +37,7 @@ def test_run_draft_enrich_strategize_write(tmp_path):
     assert "Founding Engineer @ Acme AI" in paths[0].read_text()
     plan_file = tmp_path / "ai_eng" / "plans" / "acme-ai.json"
     assert plan_file.exists()
-    assert json.loads(plan_file.read_text())["angle"] == "product_pain"
+    assert json.loads(plan_file.read_text())["problem_frame"] == "signal -> pain -> usually costs"
 
 
 def test_run_draft_pushes_gmail_when_push_given(tmp_path):
@@ -62,3 +63,29 @@ def test_run_draft_respects_cap(tmp_path):
         build_card=_fake_card, strategize_fn=_fake_strategize, generate=_fake_generate,
     )
     assert paths == []
+
+
+def test_run_draft_v2_passes_n_signals_and_card_to_brief(tmp_path):
+    seen = {}
+    def fake_card(r):
+        from lib.enrich.signalcard import Signal, SignalCard
+        return SignalCard(company=r.company, role_title=r.role_title, track=r.track,
+                          contact_name="Dana Lee", contact_title="Founder", is_founder="yes",
+                          jd_mandate="own evals", themes=["evals"],
+                          signals=[Signal(source_type="web", theme="funding/scale",
+                                          signal="raised seed", implication="scaling")])
+    def fake_strat(strategy, card_prompt, bank, names, n_bullets, n_signals):
+        seen["n_signals"] = n_signals
+        return {"chosen_signal": 0, "problem_frame": "x -> y", "chosen_proof": 0,
+                "chosen_artifact": names[0], "bridge_line": "b"}
+    def fake_gen(framework, brief):
+        seen["brief"] = brief
+        return {"subject": "S", "body": "B"}
+    from lib.draft import run_draft
+    paths = run_draft("tests/fixtures/worklist_sample.csv",
+                      "tests/fixtures/career_profile_sample.yaml",
+                      "4-note-framework.md", "4-strategy.md", str(tmp_path), cap=1,
+                      build_card=fake_card, strategize_fn=fake_strat, generate=fake_gen)
+    assert seen["n_signals"] == 1
+    assert "SIGN OFF AS" in seen["brief"]
+    assert paths
