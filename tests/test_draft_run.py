@@ -1,6 +1,6 @@
 import json
 from lib.draft import run_draft
-from lib.enrich.signalcard import Signal, SignalCard
+from lib.enrich.signalcard import SignalCard
 
 
 def _fake_card(record):
