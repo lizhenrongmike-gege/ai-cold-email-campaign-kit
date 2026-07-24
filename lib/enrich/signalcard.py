@@ -1,9 +1,21 @@
-"""SignalCard — observed facts per contact (no inference; that is the Strategist's job).
-
-Web search and JD distillation are injected so this is testable without live calls. Person and
-product fields are best-effort — empty is a normal, common state and is rendered honestly.
+"""SignalCard v2 — a flat list of role-relevant signals (facts + implication), the sole input the
+Strategist sees. Enrichment (themes, signals) is injected so this is testable without live calls;
+an empty signal list is a normal, honestly-rendered state.
 """
 from dataclasses import dataclass, field
+
+
+@dataclass
+class Signal:
+    source_type: str                 # company_post | person_post | web
+    theme: str
+    signal: str
+    implication: str
+    author: str = ""
+    date: str = ""
+    cite_quote: str = ""
+    cite_url: str = ""
+    corroboration: int = 1
 
 
 @dataclass
@@ -11,33 +23,45 @@ class SignalCard:
     company: str
     role_title: str
     track: str
-    value_prop: str
-    stage: str
-    why_now: str
+    contact_name: str
+    contact_title: str
+    is_founder: str
     jd_mandate: str
-    product_friction: str = ""
-    person_recent_signal: str = ""
-    person_built: str = ""
-    sources: dict = field(default_factory=dict)
-
-    def person_available(self):
-        return bool(self.person_recent_signal.strip() or self.person_built.strip())
+    themes: list = field(default_factory=list)
+    signals: list = field(default_factory=list)
 
     def to_prompt(self):
-        def val(x):
-            return x.strip() if x and x.strip() else "(none observed)"
         lines = [
-            f"COMPANY: {self.company} — {self.value_prop}",
-            f"STAGE: {self.stage}",
-            f"WHY-NOW: {val(self.why_now)}",
-            f"ROLE MANDATE: {val(self.jd_mandate)}",
-            f"PRODUCT FRICTION: {val(self.product_friction)}",
-            f"PERSON — RECENT: {val(self.person_recent_signal)}",
-            f"PERSON — BUILT: {val(self.person_built)}",
+            f"SIGNALCARD - {self.company} - {self.role_title} ({self.track})",
+            f"CONTACT: {self.contact_name} - {self.contact_title} (founder: {self.is_founder or 'no'})",
+            f"ROLE MANDATE: {self.jd_mandate or self.role_title}",
+            f"ROLE THEMES: {' - '.join(self.themes) if self.themes else '(none derived)'}",
+            "",
+            "CANDIDATE SIGNALS  (role-relevant, flat - pick ONE angle):",
         ]
-        if self.sources:
-            lines.append(f"SOURCES: {', '.join(sorted(self.sources))}")
+        if not self.signals:
+            lines.append("  (no signals gathered)")
+        for i, s in enumerate(self.signals):
+            meta = f"{s.source_type} - theme: {s.theme}"
+            if s.author:
+                meta += f" - {s.author}"
+            if s.corroboration and s.corroboration > 1:
+                meta += f" - corroborated x{s.corroboration}"
+            if s.date:
+                meta += f" - {s.date}"
+            lines.append(f"  [{i}] {meta}")
+            lines.append(f"      SIGNAL -> {s.signal}")
+            lines.append(f"      IMPLICATION -> {s.implication}")
+            cite = s.cite_quote or "(no direct quote)"
+            if s.cite_url:
+                cite += f" - {s.cite_url}"
+            lines.append(f"      CITE -> {cite}")
         return "\n".join(lines)
+
+
+def fallback_signals():
+    """Placeholder for A2/A3 rewrite."""
+    pass
 
 
 def _stage(r):

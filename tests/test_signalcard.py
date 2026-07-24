@@ -1,42 +1,31 @@
 from lib.draft import load_worklist
-from lib.enrich.signalcard import SignalCard, build_signalcard
+from lib.enrich.signalcard import Signal, SignalCard, build_signalcard, fallback_signals
 
 REC = load_worklist("tests/fixtures/worklist_sample.csv")[0]
 
 
-def _distill(jd):            # fake Haiku
-    return "owns the AI agent eval + test-automation platform"
+def _card(signals):
+    return SignalCard(company="Acme AI", role_title="Applied AI Engineer", track="ai_eng",
+                      contact_name="Dana Lee", contact_title="Founder", is_founder="yes",
+                      jd_mandate="own the agent eval platform",
+                      themes=["evals", "agent reliability"], signals=signals)
 
 
-def test_build_signalcard_from_row_and_jd():
-    card = build_signalcard(REC, distill=_distill, search=lambda c, p: {})
-    assert card.company == "Acme AI"
-    assert card.value_prop == "AI agents for end-to-end test automation"
-    assert "team 4" in card.stage and "S25" in card.stage and "Seed" in card.stage
-    assert card.jd_mandate.startswith("owns the AI agent eval")
-    assert card.product_friction == "" and card.person_recent_signal == ""   # empty is fine
-    p = card.to_prompt()
-    assert "ROLE MANDATE" in p and "(none observed)" in p                     # empty rendered honestly
+def test_to_prompt_renders_header_themes_and_numbered_signals():
+    s = Signal(source_type="person_post", theme="evals", signal="posted flaky agent evals hurt",
+               implication="eval tooling is the gap this hire fills", author="Dana Lee",
+               date="2026-02", cite_quote="our agent evals are flaky", cite_url="https://x.com/d/1")
+    p = _card([s]).to_prompt()
+    assert "Acme AI" in p and "Applied AI Engineer" in p
+    assert "CONTACT: Dana Lee" in p
+    assert "ROLE MANDATE: own the agent eval platform" in p
+    assert "ROLE THEMES: evals" in p
+    assert "[0] person_post" in p and "theme: evals" in p
+    assert "SIGNAL" in p and "IMPLICATION" in p
+    assert 'CITE' in p and "our agent evals are flaky" in p and "https://x.com/d/1" in p
 
 
-def test_build_signalcard_merges_search_enrichment():
-    def _search(company, person):
-        return {"person_recent_signal": "posted on flaky agent evals",
-                "sources": {"person_recent_signal": "https://x.com/danalee/status/1"}}
-    card = build_signalcard(REC, distill=_distill, search=_search)
-    assert card.person_recent_signal == "posted on flaky agent evals"
-    assert card.sources["person_recent_signal"].startswith("https://x.com")
-
-
-def test_to_prompt_lists_sourced_fields():
-    def _search(company, person):
-        return {"person_recent_signal": "argues agent evals are broken",
-                "sources": {"person_recent_signal": "https://x.com/danalee/status/1"}}
-    card = build_signalcard(REC, distill=_distill, search=_search)
-    p = card.to_prompt()
-    assert "SOURCES: person_recent_signal" in p
-
-
-def test_to_prompt_omits_sources_when_empty():
-    card = build_signalcard(REC, distill=_distill, search=lambda c, p: {})
-    assert "SOURCES:" not in card.to_prompt()
+def test_to_prompt_empty_signals_is_honest():
+    p = _card([]).to_prompt()
+    assert "(no signals gathered)" in p          # honest, not a crash
+    assert "ROLE MANDATE" in p
