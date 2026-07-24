@@ -40,7 +40,8 @@ class SignalCard:
             "CANDIDATE SIGNALS  (role-relevant, flat - pick ONE angle):",
         ]
         if not self.signals:
-            lines.append("  (no signals gathered)")
+            lines.append("  (no signals gathered) — frame the note from the ROLE MANDATE above; "
+                         "set chosen_signal to -1")
         for i, s in enumerate(self.signals):
             meta = f"{s.source_type} - theme: {s.theme}"
             if s.author:

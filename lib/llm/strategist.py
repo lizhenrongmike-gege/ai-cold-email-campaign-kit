@@ -38,8 +38,11 @@ def strategize(strategy_doc, card_prompt, bank_prompt, artifact_names, n_bullets
     text = next(b.text for b in resp.content if b.type == "text")
     plan = _extract_json(text)
 
-    if not _int_in_range(plan.get("chosen_signal"), n_signals):
-        raise ValueError(f"chosen_signal out of range: {plan.get('chosen_signal')!r}")
+    cs = plan.get("chosen_signal")
+    # -1 is the "no candidate signals -> frame from ROLE MANDATE" sentinel, valid ONLY when the card
+    # carries zero signals. Allowing it generally would let card.signals[-1] silently mis-pick.
+    if not (_int_in_range(cs, n_signals) or (n_signals == 0 and type(cs) is int and cs == -1)):
+        raise ValueError(f"chosen_signal out of range: {cs!r}")
     if not _int_in_range(plan.get("chosen_proof"), n_bullets):
         raise ValueError(f"chosen_proof out of range: {plan.get('chosen_proof')!r}")
     if plan.get("chosen_artifact") not in artifact_names:

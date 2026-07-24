@@ -89,3 +89,53 @@ def test_run_draft_v2_passes_n_signals_and_card_to_brief(tmp_path):
     assert seen["n_signals"] == 1
     assert "SIGN OFF AS" in seen["brief"]
     assert paths
+
+
+def test_run_draft_bare_contact_degrades_not_crashes(tmp_path):
+    # zero candidate signals -> Strategist returns chosen_signal=-1 -> a draft is STILL written
+    def bare_card(r):
+        return SignalCard(company=r.company, role_title=r.role_title, track=r.track,
+                          contact_name="Dana Lee", contact_title=r.person_title,
+                          is_founder=r.is_founder, jd_mandate="owns the eval platform",
+                          themes=["evals"], signals=[])
+
+    def strat_minus_one(strategy, card_prompt, bank, names, n_bullets, n_signals):
+        assert n_signals == 0
+        return {"chosen_signal": -1, "problem_frame": "mandate pain", "chosen_proof": 0,
+                "chosen_artifact": names[0], "bridge_line": "maps"}
+
+    paths = run_draft("tests/fixtures/worklist_sample.csv",
+                      "tests/fixtures/career_profile_sample.yaml",
+                      "4-note-framework.md", "4-strategy.md", str(tmp_path), cap=1,
+                      build_card=bare_card, strategize_fn=strat_minus_one, generate=_fake_generate)
+    assert len(paths) == 1                       # degraded draft written, no crash
+
+
+def test_run_draft_isolates_failing_contact(tmp_path):
+    # two contacts; build_card raises for the first -> the second still drafts, batch not sunk
+    import csv
+    from lib.draft import WORKLIST_COLUMNS
+    wl = tmp_path / "wl.csv"
+    with open(wl, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=WORKLIST_COLUMNS)
+        w.writeheader()
+        base = {c: "" for c in WORKLIST_COLUMNS}
+        w.writerow({**base, "company": "BadCo", "role_title": "Eng", "track": "ai_eng", "first_name": "X"})
+        w.writerow({**base, "company": "GoodCo", "role_title": "Eng", "track": "ai_eng", "first_name": "Y"})
+
+    def flaky_card(r):
+        if r.company == "BadCo":
+            raise RuntimeError("boom")
+        return SignalCard(company=r.company, role_title=r.role_title, track=r.track,
+                          contact_name="Y", contact_title="", is_founder="", jd_mandate="m",
+                          themes=[], signals=[])
+
+    def strat(strategy, card_prompt, bank, names, n_bullets, n_signals):
+        return {"chosen_signal": -1 if n_signals == 0 else 0, "problem_frame": "p",
+                "chosen_proof": 0, "chosen_artifact": names[0], "bridge_line": "b"}
+
+    paths = run_draft(str(wl), "tests/fixtures/career_profile_sample.yaml",
+                      "4-note-framework.md", "4-strategy.md", str(tmp_path),
+                      build_card=flaky_card, strategize_fn=strat,
+                      generate=lambda framework, brief: {"subject": "S", "body": "B"})
+    assert len(paths) == 1                       # BadCo skipped, GoodCo survived

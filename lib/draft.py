@@ -99,7 +99,7 @@ def build_writer_brief(plan, record, profile, card):
         f"BRIDGE: {plan['bridge_line']}",
         f"PROOF - state exactly this, do not exceed: {b.claim}{metric}",
     ]
-    if art.url.strip():
+    if (art.url or "").strip():
         lines.append(f"LINK (optional, never attach): {art.url}  [{art.name}]")
     else:
         lines.append(f"PROOF PROJECT (no link available): {art.name} - do not invent a URL")
@@ -147,21 +147,25 @@ def run_draft(worklist_path, profile_path, framework_path, strategy_path, out_di
     records = load_worklist(worklist_path)[:cap]
     out_paths = []
     for r in records:
-        card = build_card(r)
-        bank_text, artifact_names, n_bullets = render_bank(profile, r.track)
-        plan = strategize_fn(strategy, card.to_prompt(), bank_text, artifact_names, n_bullets,
-                             len(card.signals))
-        _persist_plan(out_dir, r.track, r.company, plan)
-        brief = build_writer_brief(plan, r, profile, card)
-        note = generate(framework, brief)
-        path = write_note(
-            out_dir, r.track, r.company, note["subject"], note["body"],
-            {"to": r.email, "email_confidence": r.email_status,
-             "role": f"{r.role_title} @ {r.company}"},
-        )
-        if push is not None:
-            push(note["subject"], note["body"], r.email)
-        out_paths.append(path)
+        try:
+            card = build_card(r)
+            bank_text, artifact_names, n_bullets = render_bank(profile, r.track)
+            plan = strategize_fn(strategy, card.to_prompt(), bank_text, artifact_names, n_bullets,
+                                 len(card.signals))
+            _persist_plan(out_dir, r.track, r.company, plan)
+            brief = build_writer_brief(plan, r, profile, card)
+            note = generate(framework, brief)
+            path = write_note(
+                out_dir, r.track, r.company, note["subject"], note["body"],
+                {"to": r.email, "email_confidence": r.email_status,
+                 "role": f"{r.role_title} @ {r.company}"},
+            )
+            if push is not None:
+                push(note["subject"], note["body"], r.email)
+            out_paths.append(path)
+        except Exception as e:        # per-contact isolation: one failure must not sink the batch
+            print(f"[4] SKIP {r.company}: {type(e).__name__}: {e}")
+            continue
     return out_paths
 
 

@@ -5,3 +5,5 @@ def test_framework_requires_complete_application_shape():
     assert "sign off as" in doc or "sign-off" in doc
     assert "at most one link" in doc
     assert "source-attributed" in doc
+    assert "no impersonation" in doc         # guardrail stays pinned
+    assert "ceiling" in doc                  # CEILINGS guardrail stays pinned

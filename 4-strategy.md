@@ -11,6 +11,8 @@ bank. Output JSON only:
   even if it is a sharper signal. A `person_post` the target wrote themselves is a valid pick (a warm
   peer angle) ONLY when its theme maps to the role.
 - The signals are already flat and de-noised; judge them purely on role-fit.
+- If there are NO candidate signals (the card shows `(no signals gathered)`), set `chosen_signal` to
+  `-1` and build `problem_frame` from the ROLE MANDATE directly — the pain the role exists to solve.
 
 ## problem_frame - the shape that makes a hook land
 Rewrite the chosen signal's SIGNAL + IMPLICATION as **specific observation -> the pain it implies -> a
@@ -26,6 +28,6 @@ of your raise..."). One or two sentences.
 - `bridge_line` = one sentence connecting the problem_frame to that proof.
 
 ## Hard rules
-- `chosen_signal` is a valid signal index; `chosen_proof` a valid bank index; `chosen_artifact` an exact
-  bank name.
+- `chosen_signal` is a valid signal index (or `-1` when there are no signals); `chosen_proof` a valid
+  bank index; `chosen_artifact` an exact bank name.
 - Ground everything in the SignalCard + bank; never exceed the CEILINGS; invent no signal not present.

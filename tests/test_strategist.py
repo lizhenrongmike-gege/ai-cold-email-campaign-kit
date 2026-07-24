@@ -41,3 +41,23 @@ def test_empty_problem_frame_rejected():
     bad = GOOD.replace('"signal -> pain -> usually"', 'null')
     with pytest.raises(ValueError):
         S.strategize("D", "C", "B", ["AgentTriage"], 1, 3, client=_client(bad))
+
+
+def test_chosen_signal_minus_one_accepted_when_no_signals():
+    # the "no candidate signals -> frame from ROLE MANDATE" sentinel is valid ONLY at n_signals == 0
+    j = GOOD.replace('"chosen_signal": 1', '"chosen_signal": -1')
+    plan = S.strategize("D", "C", "B", ["AgentTriage"], n_bullets=1, n_signals=0, client=_client(j))
+    assert plan["chosen_signal"] == -1
+
+
+def test_chosen_signal_minus_one_rejected_when_signals_present():
+    j = GOOD.replace('"chosen_signal": 1', '"chosen_signal": -1')
+    with pytest.raises(ValueError):
+        S.strategize("D", "C", "B", ["AgentTriage"], 1, 3, client=_client(j))
+
+
+def test_chosen_signal_zero_rejected_when_no_signals():
+    # with zero signals, a normal index must NOT validate (only -1 does)
+    j = GOOD.replace('"chosen_signal": 1', '"chosen_signal": 0')
+    with pytest.raises(ValueError):
+        S.strategize("D", "C", "B", ["AgentTriage"], 1, 0, client=_client(j))
