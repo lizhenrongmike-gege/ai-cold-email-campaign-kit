@@ -82,37 +82,20 @@ def fallback_signals(record, jd_mandate="", themes=None):
     return out
 
 
-def _stage(r):
-    bits = []
-    if r.team_size.strip():
-        bits.append(f"team {r.team_size.strip()}")
-    if r.batch.strip():
-        bits.append(r.batch.strip())
-    if r.latest_funding.strip():
-        bits.append(r.latest_funding.strip())
-    return ", ".join(bits)
-
-
-def _funding_whynow(r):
-    if r.latest_funding.strip() and r.last_raised_at.strip():
-        return f"{r.latest_funding.strip()} ({r.last_raised_at.strip()})"
-    return r.latest_funding.strip() or r.recent_hook.strip()
-
-
-def build_signalcard(record, *, distill, search):
+def build_signalcard(record, *, distill, derive_themes, gather_signals):
     r = record
-    enr = search(r.company, f"{r.first_name} {r.last_name}".strip()) or {}
     jd = r.jd_text.strip()
+    jd_mandate = (distill(jd) if jd else r.role_title).strip()
+    themes = derive_themes(r, jd_mandate)
+    signals = gather_signals(r, jd_mandate, themes)
     return SignalCard(
         company=r.company,
         role_title=r.role_title,
         track=r.track,
-        value_prop=r.what_they_build.strip(),
-        stage=_stage(r),
-        why_now=(enr.get("why_now") or _funding_whynow(r)).strip(),
-        jd_mandate=(distill(jd) if jd else r.role_title).strip(),
-        product_friction=(enr.get("product_friction") or "").strip(),
-        person_recent_signal=(enr.get("person_recent_signal") or "").strip(),
-        person_built=(enr.get("person_built") or "").strip(),
-        sources=enr.get("sources") or {},
+        contact_name=f"{r.first_name} {r.last_name}".strip(),
+        contact_title=r.person_title,
+        is_founder=r.is_founder,
+        jd_mandate=jd_mandate,
+        themes=list(themes or []),
+        signals=list(signals or []),
     )

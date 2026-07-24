@@ -43,3 +43,20 @@ def test_fallback_signals_from_funding_and_build():
 def test_fallback_signals_never_fabricates_when_bare():
     bare = type(REC)(company="X", role_title="Eng", track="ai_eng")   # all curated facts empty
     assert fallback_signals(bare) == []
+
+
+def test_build_signalcard_v2_assembles_from_boundaries():
+    card = build_signalcard(
+        REC,
+        distill=lambda jd: "own the agent eval platform",
+        derive_themes=lambda rec, mandate: ["evals", "agent reliability"],
+        gather_signals=lambda rec, mandate, themes: fallback_signals(rec, mandate, themes),
+    )
+    assert card.company == REC.company
+    assert card.role_title == REC.role_title
+    assert card.contact_name.startswith(REC.first_name)
+    assert card.jd_mandate == "own the agent eval platform"
+    assert card.themes == ["evals", "agent reliability"]
+    assert isinstance(card.signals, list)
+    p = card.to_prompt()
+    assert "ROLE THEMES: evals" in p
