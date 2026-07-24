@@ -75,23 +75,36 @@ def render_bank(profile, track):
     return "\n".join(lines), [a.name for a in artifacts], len(bullets)
 
 
-def build_writer_brief(plan, record, profile):
+def build_writer_brief(plan, record, profile, card):
     r = record
     bullets = profile.bullets(r.track)
     artifacts = profile.artifacts(r.track)
     b = bullets[plan["chosen_proof"]]
     art = next(a for a in artifacts if a.name == plan["chosen_artifact"])
+    sig = card.signals[plan["chosen_signal"]] if card.signals else None
     metric = f" ({b.metric})" if b.metric else ""
     lines = [
-        f"ANGLE: {plan['angle']}",
-        f"ROLE: {r.role_title} @ {r.company}",
-        f"PERSON: {r.first_name} {r.last_name} ({r.person_title}); founder={r.is_founder}",
-        f"OPEN WITH THIS PROBLEM FRAME (signal -> pain -> hedged consequence): {plan['problem_frame']}",
-        f"BRIDGE: {plan['bridge_line']}",
-        f"PROOF — state exactly this, do not exceed: {b.claim}{metric}",
-        f"LINK — the one link, never attach: {art.url}  [{art.name}]",
-        "CEILINGS (never exceed):",
+        f"GREET: {r.first_name or card.contact_name}",
+        f"ROLE (applying for): {r.role_title} @ {r.company}",
+        f"PERSON: {card.contact_name} ({r.person_title}); founder={r.is_founder}",
+        f"OPEN WITH THIS PROBLEM FRAME (observation -> pain -> hedged consequence): {plan['problem_frame']}",
     ]
+    if sig:
+        cite = sig.cite_quote or sig.signal
+        src = sig.cite_url or f"({sig.source_type})"
+        lines.append(f"CITE the observation honestly - source: {src}  quote: {cite}")
+    lines += [
+        f"IDENTITY + INTENT: an early-career {r.track} candidate; say you are interested in the "
+        f"{r.role_title} opening.",
+        f"BRIDGE: {plan['bridge_line']}",
+        f"PROOF - state exactly this, do not exceed: {b.claim}{metric}",
+    ]
+    if art.url.strip():
+        lines.append(f"LINK (optional, never attach): {art.url}  [{art.name}]")
+    else:
+        lines.append(f"PROOF PROJECT (no link available): {art.name} - do not invent a URL")
+    lines.append(f"SIGN OFF AS: {profile.name or r.first_name or 'me'}")
+    lines.append("CEILINGS (never exceed):")
     lines += [f"  - {c}" for c in profile.ceilings]
     return "\n".join(lines)
 
