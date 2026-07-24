@@ -59,9 +59,27 @@ class SignalCard:
         return "\n".join(lines)
 
 
-def fallback_signals():
-    """Placeholder for A2/A3 rewrite."""
-    pass
+def fallback_signals(record, jd_mandate="", themes=None):
+    """Phase-A enrichment stub: build signals ONLY from curated contacts.csv facts. Never fabricates;
+    an empty list is valid (the card then leans on the role mandate)."""
+    r = record
+    out = []
+    funding = r.latest_funding.strip()
+    if funding:
+        when = f" ({r.last_raised_at.strip()})" if r.last_raised_at.strip() else ""
+        out.append(Signal(
+            source_type="web", theme="funding/scale",
+            signal=f"{r.company} raised {funding}{when}".strip(),
+            implication="a recent raise usually means the team is scaling and this function is being "
+                        "built out now",
+            cite_url=r.hook_source_url.strip(), date=r.last_raised_at.strip()))
+    build = r.what_they_build.strip()
+    if build:
+        out.append(Signal(
+            source_type="web", theme="role mandate",
+            signal=f"{r.company} builds {build}",
+            implication=(jd_mandate or r.role_title)))
+    return out
 
 
 def _stage(r):

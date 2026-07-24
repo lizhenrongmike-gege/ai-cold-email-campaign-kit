@@ -29,3 +29,17 @@ def test_to_prompt_empty_signals_is_honest():
     p = _card([]).to_prompt()
     assert "(no signals gathered)" in p          # honest, not a crash
     assert "ROLE MANDATE" in p
+
+
+def test_fallback_signals_from_funding_and_build():
+    sigs = fallback_signals(REC, jd_mandate="own the agent eval platform")
+    assert sigs, "fixture has funding/what_they_build -> at least one signal"
+    assert all(s.source_type == "web" for s in sigs)
+    # a funding signal exists when the record has latest_funding
+    if REC.latest_funding.strip():
+        assert any("fund" in s.theme.lower() or "scale" in s.theme.lower() for s in sigs)
+
+
+def test_fallback_signals_never_fabricates_when_bare():
+    bare = type(REC)(company="X", role_title="Eng", track="ai_eng")   # all curated facts empty
+    assert fallback_signals(bare) == []
