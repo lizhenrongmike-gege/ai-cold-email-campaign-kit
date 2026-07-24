@@ -139,3 +139,26 @@ def test_run_draft_isolates_failing_contact(tmp_path):
                       build_card=flaky_card, strategize_fn=strat,
                       generate=lambda framework, brief: {"subject": "S", "body": "B"})
     assert len(paths) == 1                       # BadCo skipped, GoodCo survived
+
+
+def test_run_draft_default_gather_resolves_by_config(tmp_path, monkeypatch):
+    import lib.draft as D
+    # no APIFY_API_TOKEN (autouse guard scrubs it) -> default gather is the curated fallback
+    from lib.enrich.signalcard import fallback_signals as fb
+    captured = {}
+    real_build = D.build_signalcard if hasattr(D, "build_signalcard") else None
+    # spy on which gather_signals run_draft wires by faking build_signalcard
+    import lib.enrich.signalcard as SC
+    def spy_build(record, *, distill, derive_themes, gather_signals):
+        captured["gather"] = gather_signals
+        return SC.SignalCard(company=record.company, role_title=record.role_title,
+                             track=record.track, contact_name="D", contact_title="", is_founder="",
+                             jd_mandate="m", themes=[], signals=[])
+    monkeypatch.setattr("lib.enrich.signalcard.build_signalcard", spy_build)
+    def strat(s, c, b, n, nb, ns): return {"chosen_signal": -1, "problem_frame": "p",
+                                            "chosen_proof": 0, "chosen_artifact": "AgentTriage",
+                                            "bridge_line": "b"}
+    D.run_draft("tests/fixtures/worklist_sample.csv", "tests/fixtures/career_profile_sample.yaml",
+                "4-note-framework.md", "4-strategy.md", str(tmp_path), cap=1,
+                strategize_fn=strat, generate=lambda f, br: {"subject": "S", "body": "B"})
+    assert captured["gather"] is fb          # fallback chosen when APIFY token absent

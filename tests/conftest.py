@@ -14,3 +14,4 @@ def _no_vertex_creds(monkeypatch):
     monkeypatch.setenv them in its own body — that runs after this fixture, so it still wins."""
     monkeypatch.delenv("VERTEX_PROJECT_ID", raising=False)
     monkeypatch.delenv("VERTEX_ENGINE_ID", raising=False)
+    monkeypatch.delenv("APIFY_API_TOKEN", raising=False)

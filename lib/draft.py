@@ -131,11 +131,19 @@ def run_draft(worklist_path, profile_path, framework_path, strategy_path, out_di
     from lib.profile import load_profile
     from lib.draft_client import write_note
     if build_card is None:
+        import os
         from lib.enrich.signalcard import build_signalcard, fallback_signals
+        # Check the env var before importing lib.llm.normalize/themes: both call load_dotenv() at
+        # import time, which (on first import) repopulates os.environ from .env and would silently
+        # undo a test's monkeypatch.delenv("APIFY_API_TOKEN") if read afterward.
+        if os.environ.get("APIFY_API_TOKEN"):
+            from lib.enrich.gather import gather_signals as gather
+        else:
+            gather = fallback_signals
         from lib.llm.normalize import distill_jd_mandate
         from lib.llm.themes import derive_themes
         build_card = lambda r: build_signalcard(
-            r, distill=distill_jd_mandate, derive_themes=derive_themes, gather_signals=fallback_signals)
+            r, distill=distill_jd_mandate, derive_themes=derive_themes, gather_signals=gather)
     if strategize_fn is None:
         from lib.llm.strategist import strategize as strategize_fn
     if generate is None:
