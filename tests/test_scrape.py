@@ -31,3 +31,12 @@ def test_scrape_no_token_or_handle_returns_empty():
 def test_scrape_caps_at_limit():
     many = lambda a, i, t: [{"text": f"p{n}", "url": f"u{n}"} for n in range(25)]
     assert len(scrape_linkedin_posts("https://x", "person", token="t", run=many, limit=10)) == 10
+
+
+def test_scrape_keeps_commentary_only_and_drops_textless():
+    # keep-filter and text mapping must share the SAME key set (incl. "commentary")
+    def run(a, i, t):
+        return [{"commentary": "posted about evals", "url": "u1"},   # only commentary -> KEPT
+                {"authorName": "Someone", "url": "u2"}]              # no post text -> DROPPED
+    posts = scrape_linkedin_posts("https://x", "person", token="t", run=run)
+    assert [p.text for p in posts] == ["posted about evals"]

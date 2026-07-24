@@ -11,6 +11,7 @@ from lib.sources._apify import run_actor
 load_dotenv()
 
 ACTOR_ENV = "APIFY_LINKEDIN_POSTS_ACTOR"
+_TEXT_KEYS = ("text", "postText", "content", "commentary")   # single source of truth for post text
 
 
 def _first(rec, *keys):
@@ -25,7 +26,7 @@ def _first(rec, *keys):
 
 def _to_post(rec, kind):
     return Post(
-        text=_first(rec, "text", "postText", "content", "commentary").strip(),
+        text=_first(rec, *_TEXT_KEYS).strip(),
         author=_first(rec, "authorName", "author", "authorFullName", "actorName"),
         url=_first(rec, "url", "postUrl", "postLink", "link"),
         date=_first(rec, "postedAtISO", "postedAt", "date", "publishedAt", "postedDate")[:10],
@@ -41,5 +42,5 @@ def scrape_linkedin_posts(handle, kind, *, token=None, actor_id=None, run=None, 
     run = run or run_actor
     run_input = {"urls": [handle], "limit": limit}   # calibration (B9) locks the real input schema
     items = run(actor_id, run_input, token)
-    posts = [_to_post(r, kind) for r in items if _first(r, "text", "postText", "content")]
+    posts = [_to_post(r, kind) for r in items if _first(r, *_TEXT_KEYS)]
     return posts[:limit]
