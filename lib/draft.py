@@ -67,7 +67,8 @@ def render_bank(profile, track):
         lines.append(f"  [{i}] {b.claim}{metric}")
     lines.append("ARTIFACTS (choose one by name; must be the same project as the chosen proof):")
     for a in artifacts:
-        lines.append(f"  - {a.name} — {a.one_line} — {a.outcome} — {a.url}")
+        tail = f" — {a.url}" if a.url.strip() else ""
+        lines.append(f"  - {a.name} — {a.one_line} — {a.outcome}{tail}")
     lines.append("CEILINGS (never exceed):")
     for c in profile.ceilings:
         lines.append(f"  - {c}")

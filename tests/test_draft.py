@@ -19,7 +19,7 @@ def test_render_bank_numbers_bullets_and_lists_artifacts():
     p = load_profile(PROFILE)
     text, names, n = render_bank(p, "ai_eng")
     assert "[0]" in text and "AgentTriage" in text and "CEILINGS" in text
-    assert names == ["AgentTriage"]
+    assert names == ["AgentTriage", "NoLinkProof"]
     assert n == 1
     assert "LeadRank" not in text            # other track excluded
 
@@ -36,3 +36,12 @@ def test_build_writer_brief_resolves_proof_and_artifact():
     assert "https://github.com/example/agenttriage" in brief   # the one link
     assert "never attach" in brief.lower()
     assert "CEILINGS" in brief
+
+
+def test_render_bank_handles_unlinked_artifact():
+    p = load_profile(PROFILE)
+    bank, names, n = render_bank(p, "ai_eng")
+    assert "AgentTriage" in bank
+    # an unlinked artifact appears with no dangling URL text
+    assert "NoLinkProof" in names          # fixture adds an unlinked artifact
+    assert "— \n" not in bank and "—  —" not in bank   # no empty-url artifacts left dangling

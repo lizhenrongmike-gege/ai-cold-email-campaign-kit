@@ -26,6 +26,7 @@ class Profile:
     _bullets: dict             # track -> list[Bullet]
     _artifacts: dict           # track -> list[Artifact]
     ceilings: list
+    name: str = ""
 
     def summary(self, track):
         return self.summaries.get(track, "")
@@ -50,4 +51,5 @@ def load_profile(path):
         _bullets=bullets,
         _artifacts=artifacts,
         ceilings=raw.get("ceilings", []),
+        name=raw.get("name", ""),
     )
