@@ -246,3 +246,94 @@ def reveal_by_name(name, domain, org_name, *, post=None):
         payload["organization_name"] = org_name
     data = _post("/api/v1/people/match", payload, post=post)
     return (data or {}).get("person") or {}
+
+
+def route_default(role_title="", track="", jd_text="", department=""):
+    """Deterministic router fallback (same 4-arg signature as route_contact): function straight from
+    the track, no JD-named reporting line."""
+    return {"target_function": track, "target_titles": [], "seniority_hint": "", "confidence": "low"}
+
+
+def _first_person_name(row):
+    """The already-attached contact: contact_name, else the first founder in `people`."""
+    if (row.get("contact_name") or "").strip():
+        return row["contact_name"].strip()
+    people = (row.get("people") or "").strip()
+    if people:
+        return people.split(";")[0].split("(")[0].strip()   # "Name (CEO); Other" -> "Name"
+    return ""
+
+
+def _is_founder_flag(row, bucket, person):
+    if (row.get("contact_role") or "").lower() == "founder" or bucket == "founder":
+        return "yes"
+    return "yes" if "found" in (person.get("title") or "").lower() else ""
+
+
+def _dept_from_raw_notes(row):
+    """Ashby buries 'slug | department | team | ...' in raw_notes; return the department, best-effort."""
+    if row.get("source") != "ashby_jobs":
+        return ""
+    parts = [p.strip() for p in (row.get("raw_notes") or "").split("|")]
+    return parts[1] if len(parts) > 1 else ""
+
+
+def _email_ok(person):
+    """A revealed person is usable only with a real email that Apollo did not mark Unavailable."""
+    return bool(person.get("email")) and str(person.get("email_status", "")).lower() != "unavailable"
+
+
+def enrich_row(row, *, post=None, get=None, route_fn=None, reveal=False):
+    """Resolve ONE contact (+ email if reveal=True) for a survivor row. Returns a dict carrying
+    `_person`, `_org`, `_bucket`, `_revealed`, or None to skip (ambiguous org / Unavailable email /
+    too big). Named-contact rows reveal directly (0 search). All Apollo JSON stays here."""
+    route_fn = route_fn or route_default
+    name = _first_person_name(row)
+
+    # --- Named-contact path: the person is already known -> reveal directly ---
+    if name:
+        bucket = "founder" if (row.get("contact_role") or "").lower() == "founder" else "function"
+        if reveal:
+            person = reveal_by_name(name, row.get("domain", ""), row.get("company", ""), post=post)
+            if not _email_ok(person):
+                return None
+        else:
+            person = {"first_name": name.split()[0], "last_name": " ".join(name.split()[1:]),
+                      "title": "", "linkedin_url": row.get("contact_linkedin", "")}
+        person["is_founder"] = _is_founder_flag(row, bucket, person)
+        return {"_person": person, "_org": {}, "_bucket": bucket, "_revealed": bool(reveal)}
+
+    # --- No-contact path: resolve org -> route -> search -> rank -> pick -> (reveal) ---
+    orgs = search_org(row.get("company", ""), post=post)
+    org = resolve_org(row.get("domain", ""), row.get("company", ""), orgs)
+    if org is None:
+        return None                                          # ambiguous / no match -> skip
+    headcount = row.get("headcount") or org.get("estimated_num_employees")
+    if emp_int(headcount) is None and org.get("primary_domain"):
+        org = {**org, **enrich_org(org["primary_domain"], get=get)}   # free headcount top-up
+        headcount = org.get("estimated_num_employees")
+    bucket = route_target(headcount, row.get("title", ""))
+    if bucket == "skip":
+        return None
+
+    hint = route_fn(row.get("title", ""), row.get("track", ""), row.get("description", ""),
+                    _dept_from_raw_notes(row))
+    titles = hint.get("target_titles") or function_titles(row.get("track", ""))
+    people = search_people(org.get("id"), seniorities_for(bucket), titles, post=post)
+    if not people:                                           # nothing at that function -> broaden once
+        people = search_people(org.get("id"), seniorities_for(bucket), [], post=post)
+    ranked = rank_people(people, row.get("track", ""), bucket)
+    if not ranked:
+        return None
+    chosen = ranked[0]
+
+    if reveal:
+        person = reveal_by_id(chosen.get("id"), post=post)
+        if not _email_ok(person):
+            return None
+    else:
+        person = {"first_name": chosen.get("first_name", ""), "last_name": chosen.get("last_name", ""),
+                  "title": chosen.get("title", ""), "linkedin_url": chosen.get("linkedin_url", "")}
+    person.setdefault("title", chosen.get("title", ""))
+    person["is_founder"] = _is_founder_flag(row, bucket, person)
+    return {"_person": person, "_org": org, "_bucket": bucket, "_revealed": bool(reveal)}
