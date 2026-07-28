@@ -159,3 +159,46 @@ def _score(title, table):
 def rank_people(people, track, bucket):
     table = (_RANK_FOUNDER if bucket == "founder" else _RANK_FUNCTION).get(track, [])
     return sorted(people, key=lambda p: _score(p.get("title"), table), reverse=True)
+
+
+def _stem(domain):
+    """Extract stem (first component) from domain. 'nooks.ai' -> 'nooks'."""
+    return (domain or "").split(".")[0].strip().lower()
+
+
+def _slugify(name):
+    """Remove non-alphanumeric chars and lowercase. 'Nooks Investment' -> 'nooksinvestment'."""
+    return re.sub(r"[^a-z0-9]", "", (name or "").lower())
+
+
+def resolve_org(row_domain, company, orgs):
+    """Pick the org the survivor row refers to. Domain-match is reliable; slug-only (Ashby) uses a
+    stem match with a profile-richness tie-break, and returns None when genuinely ambiguous so the
+    caller skips rather than emails a wrong company."""
+    orgs = [o for o in (orgs or []) if o]
+    if not orgs:
+        return None
+    if row_domain:
+        rd = row_domain.strip().lower()
+        exact = [o for o in orgs if (o.get("primary_domain") or "").strip().lower() == rd]
+        if exact:
+            return exact[0]
+    # slug-only: keep orgs whose domain stem equals the company slug
+    slug = _slugify(company)
+    stem_hits = [o for o in orgs if _slugify(_stem(o.get("primary_domain"))) == slug and o.get("primary_domain")]
+    if not stem_hits:
+        return None
+    if len(stem_hits) == 1:
+        # Lone stem hit: accepted on the name match (the caller's search_org is name-scoped) + the
+        # stem match. Requiring more (headcount/linkedin) would reject sparse-profile tiny startups,
+        # which are exactly our ICP.
+        return stem_hits[0]
+    # multiple same-stem real companies: only accept a clear richness winner, else skip
+    # richness = employee count (the only signal that can decide a winner; a genuine tie -> skip)
+    ranked = sorted(stem_hits, key=lambda o: emp_int(o.get("estimated_num_employees")) or 0, reverse=True)
+    top, second = ranked[0], ranked[1]
+    top_emp = emp_int(top.get("estimated_num_employees")) or 0
+    second_emp = emp_int(second.get("estimated_num_employees")) or 0
+    if top_emp >= max(2 * second_emp, second_emp + 10):     # decisively richer -> confident
+        return top
+    return None                                             # ambiguous -> skip

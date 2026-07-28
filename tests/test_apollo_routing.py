@@ -55,3 +55,39 @@ def test_rank_people_no_substring_collisions():
     # legitimate whole-word / multi-word-prefix matches still score:
     assert _score("Head of Growth", _RANK_FUNCTION["gtm_eng"]) == 100
     assert _score("Head of Engineering", _RANK_FUNCTION["ai_eng"]) == 90
+
+
+from lib.apollo_client import resolve_org
+
+
+def _org(name, dom, emp=None, li=""):
+    return {"id": name, "name": name, "primary_domain": dom,
+            "estimated_num_employees": emp, "linkedin_url": li}
+
+
+def test_resolve_prefers_domain_match():
+    orgs = [_org("Nooks Investment", ""), _org("Nooks", "nooks.ai", 90, "li")]
+    assert resolve_org("nooks.ai", "Nooks", orgs)["primary_domain"] == "nooks.ai"
+
+
+def test_resolve_slug_stem_when_no_row_domain():
+    # no row domain (Ashby): stem 'nooks' matches nooks.ai; investment (no domain) loses
+    orgs = [_org("Nooks Investment", ""), _org("Nooks", "nooks.ai", 90, "li")]
+    assert resolve_org("", "Nooks", orgs)["primary_domain"] == "nooks.ai"
+
+
+def test_resolve_ambiguous_stem_returns_none():
+    # two real same-stem orgs, no row domain to disambiguate -> SKIP, don't guess
+    orgs = [_org("Doss", "doss.com", 40, "li"), _org("Doss", "doss.io", 55, "li")]
+    assert resolve_org("", "Doss", orgs) is None
+
+
+def test_resolve_no_match_returns_none():
+    assert resolve_org("", "Nooks", []) is None
+    assert resolve_org("", "Nooks", [_org("Wholly Different", "other.com")]) is None
+
+
+def test_resolve_decisive_richness_winner_among_stem_hits():
+    # two same-stem orgs, no row domain: the decisively richer one (>=2x employees) is chosen
+    orgs = [_org("Nooks", "nooks.ai", 90, "li"), _org("Nooks", "nooks.co", 3)]
+    assert resolve_org("", "Nooks", orgs)["primary_domain"] == "nooks.ai"
