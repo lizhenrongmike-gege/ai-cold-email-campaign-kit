@@ -175,3 +175,34 @@ def test_run_enrich_isolates_failing_row(tmp_path, monkeypatch):
     monkeypatch.setattr(ac, "enrich_row", flaky)
     out = ac.run_enrich("x.csv", str(tmp_path), reveal=False)
     assert len(out) == 1 and out[0]["company"] == "GoodCo"     # BadCo isolated, batch survived
+
+
+def test_run_enrich_end_to_end_real_enrich_row(tmp_path, monkeypatch):
+    # Whole pipeline: real run_enrich -> real enrich_row -> real to_contact_row, only HTTP injected.
+    # Row 1 = named YC founder (reveals nobody in dry-run, no search). Row 2 = no-contact Ashby
+    # slug-only row -> stem-resolve -> function-filter must pick the eng head, NOT the sales director.
+    rows = [
+        _row(company="Browser Use", domain="browser-use.com", title="Founding Engineer",
+             fit_label="strong", headcount="8", people="Gregor Zunic (CEO)",
+             contact_name="Gregor Zunic", contact_role="founder", source="yc_waas"),
+        _row(company="Nooks", domain="", title="Applied AI Engineer", fit_label="possible",
+             raw_notes="nooks | Engineering | Engineering | Hybrid | id", source="ashby_jobs"),
+    ]
+    monkeypatch.setattr(ac, "read_rows", lambda p: rows)
+    searched = []
+    def post(path, payload, token):
+        if "mixed_companies" in path:
+            searched.append(payload.get("q_organization_name"))
+            return {"organizations": [{"id": "o1", "name": "Nooks", "primary_domain": "nooks.ai",
+                                       "estimated_num_employees": 90, "linkedin_url": "li"}]}
+        if "mixed_people" in path:
+            return {"people": [{"id": "ph", "title": "Head of Engineering", "first_name": "Cory"},
+                               {"id": "ps", "title": "Director of Sales", "first_name": "Shara"}]}
+        raise AssertionError("no reveal in dry-run")
+    out = ac.run_enrich("x", str(tmp_path), reveal=False, post=post, route_fn=ac.route_default)
+
+    assert searched == ["Nooks"]                               # only the no-contact row searched
+    by_co = {r["company"]: r for r in out}
+    assert by_co["Browser Use"]["first_name"] == "Gregor" and by_co["Browser Use"]["is_founder"] == "yes"
+    assert by_co["Nooks"]["person_title"] == "Head of Engineering"   # function filter beat sales
+    assert by_co["Nooks"]["domain"] == "nooks.ai"              # domain filled from the resolved org
