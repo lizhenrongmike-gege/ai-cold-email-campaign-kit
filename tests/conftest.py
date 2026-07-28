@@ -15,3 +15,4 @@ def _no_vertex_creds(monkeypatch):
     monkeypatch.delenv("VERTEX_PROJECT_ID", raising=False)
     monkeypatch.delenv("VERTEX_ENGINE_ID", raising=False)
     monkeypatch.delenv("APIFY_API_TOKEN", raising=False)
+    monkeypatch.delenv("APOLLO_API_KEY", raising=False)   # Stage-3 Apollo: no live calls in tests
