@@ -337,3 +337,98 @@ def enrich_row(row, *, post=None, get=None, route_fn=None, reveal=False):
     person.setdefault("title", chosen.get("title", ""))
     person["is_founder"] = _is_founder_flag(row, bucket, person)
     return {"_person": person, "_org": org, "_bucket": bucket, "_revealed": bool(reveal)}
+
+
+from lib.exporters import read_rows, write_xlsx
+
+
+def to_contact_row(row, result):
+    """Merge a survivor row + an enrich_row result into exactly WORKLIST_COLUMNS (24)."""
+    from lib.draft import WORKLIST_COLUMNS
+    p, org = result["_person"], result.get("_org") or {}
+    out = {c: "" for c in WORKLIST_COLUMNS}
+    out.update({
+        "company": row.get("company", ""),
+        "domain": row.get("domain", "") or org.get("primary_domain", ""),
+        "role_title": row.get("title", ""),
+        "apply_url": row.get("signal_url", "") or row.get("apply_url", ""),
+        "track": row.get("track", ""),
+        "fit_label": row.get("fit_label", ""),
+        "dedupe_key": row.get("dedupe_key", ""),
+        "team_size": row.get("headcount", "") or org.get("estimated_num_employees", "") or "",
+        "jd_text": row.get("description", "") or row.get("jd_text", ""),
+        "latest_funding": org.get("latest_funding_stage", ""),
+        "last_raised_at": org.get("latest_funding_round_date", ""),
+        "first_name": p.get("first_name", ""),
+        "last_name": p.get("last_name", ""),
+        "person_title": p.get("title", ""),
+        "is_founder": p.get("is_founder", ""),
+        "email": p.get("email", ""),
+        "email_status": p.get("email_status", ""),
+        "email_catchall": ("Catch-all" if p.get("email_domain_catchall") else
+                           ("Not Catch-all" if p.get("email") else "")),
+        "person_linkedin": p.get("linkedin_url", "") or row.get("contact_linkedin", ""),
+        "apollo_contact_id": p.get("id", ""),
+    })
+    return out
+
+
+def run_enrich(worklist_path, out_dir, cap=10, *, reveal=False, post=None, get=None, route_fn=None):
+    """Enrich Layer-2 survivors -> outputs/<...>/contacts.csv. Dry-run by default (free picks, no
+    credit); reveal=True spends 1 credit/kept row. Gates fit_label; per-row isolation."""
+    from pathlib import Path
+    import csv as _csv
+
+    survivors = [r for r in read_rows(worklist_path)
+                 if (r.get("fit_label") or "").strip().lower() in ("strong", "possible")][:cap]
+    if reveal:
+        print(f"[3] REVEAL MODE: up to {len(survivors)} reveals = up to {len(survivors)} Apollo credits.")
+    else:
+        print(f"[3] DRY RUN (free): picking a contact for {len(survivors)} survivor(s); no credit spent.")
+
+    out_rows = []
+    for r in survivors:
+        try:
+            result = enrich_row(r, post=post, get=get, route_fn=route_fn, reveal=reveal)
+        except Exception as e:                               # per-row isolation
+            print(f"[3] SKIP {r.get('company','?')}: {type(e).__name__}: {e}")
+            continue
+        if result is None:
+            print(f"[3] SKIP {r.get('company','?')}: no confident contact")
+            continue
+        crow = to_contact_row(r, result)
+        out_rows.append(crow)
+        mark = crow["email"] or "(dry-run: no email)"
+        print(f"[3] {crow['company']}: {crow['first_name']} {crow['last_name']} "
+              f"— {crow['person_title']} — {mark}")
+
+    from lib.draft import WORKLIST_COLUMNS
+    Path(out_dir).mkdir(parents=True, exist_ok=True)
+    path = Path(out_dir) / "contacts.csv"
+    with open(path, "w", newline="") as f:
+        w = _csv.DictWriter(f, fieldnames=WORKLIST_COLUMNS)
+        w.writeheader()
+        w.writerows(out_rows)
+    write_xlsx(out_rows, path.with_suffix(".xlsx"), WORKLIST_COLUMNS, sheet="contacts")
+    print(f"[3] ENRICH: wrote {len(out_rows)} contact(s) -> {path} "
+          f"[{'REVEALED' if reveal else 'DRY RUN — rerun with --reveal to fetch emails'}]")
+    return out_rows
+
+
+if __name__ == "__main__":
+    import argparse
+    ap = argparse.ArgumentParser(
+        description="Stage 3 ENRICH: Layer-2 survivors -> contacts.csv (Apollo, enrichment-only). "
+                    "DRY-RUN by default (free); --reveal spends 1 credit per kept row.")
+    ap.add_argument("--worklist", required=True, help="Layer-2 survivor file (.csv/.xlsx)")
+    ap.add_argument("--out-dir", required=True)
+    ap.add_argument("--cap", type=int, default=10)
+    ap.add_argument("--reveal", action="store_true",
+                    help="SPEND CREDITS: reveal a verified email per kept row (else dry-run).")
+    args = ap.parse_args()
+    route = None
+    try:
+        from lib.llm.contact_router import route_contact as route
+    except Exception:
+        route = None                                         # deterministic default if LLM absent
+    run_enrich(args.worklist, args.out_dir, cap=args.cap, reveal=args.reveal, route_fn=route)

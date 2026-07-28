@@ -124,3 +124,54 @@ def test_enrich_unavailable_email_returns_none():
             return {"people": [{"id": "p1", "title": "CEO", "first_name": "A"}]}
         return {"person": {"email": "", "email_status": "Unavailable"}}
     assert ac.enrich_row(_row(), post=post, route_fn=ac.route_default, reveal=True) is None
+
+
+import csv
+from pathlib import Path
+from lib.draft import WORKLIST_COLUMNS
+
+
+def test_to_contact_row_matches_worklist_columns():
+    row = _row(dedupe_key="nooks::eng", signal_url="https://apply", description="JD text")
+    result = {"_person": {"first_name": "Logan", "last_name": "M", "title": "Head of AI",
+                          "email": "logan@nooks.ai", "email_status": "verified", "id": "p1",
+                          "linkedin_url": "li", "is_founder": ""},
+              "_org": {"primary_domain": "nooks.ai", "estimated_num_employees": 90,
+                       "latest_funding_stage": "Series A", "latest_funding_round_date": "2025-03-01"},
+              "_bucket": "function", "_revealed": True}
+    out = ac.to_contact_row(row, result)
+    assert list(out.keys()) == WORKLIST_COLUMNS                # exact 24-col contract
+    assert out["email"] == "logan@nooks.ai" and out["role_title"] == "Applied AI Engineer"
+    assert out["apply_url"] == "https://apply" and out["jd_text"] == "JD text"
+    assert out["latest_funding"] == "Series A" and out["team_size"] == 90
+
+
+def test_run_enrich_gates_fit_and_writes_csv(tmp_path, monkeypatch):
+    rows = [_row(company="Nooks", fit_label="strong"),
+            _row(company="Edgy", fit_label="edge")]          # edge must be skipped
+    monkeypatch.setattr(ac, "read_rows", lambda p: rows)
+    def fake_enrich(row, **kw):
+        return {"_person": {"first_name": "A", "last_name": "B", "title": "CTO",
+                            "email": "", "email_status": "", "id": "p", "linkedin_url": "",
+                            "is_founder": ""},
+                "_org": {}, "_bucket": "founder", "_revealed": False}
+    monkeypatch.setattr(ac, "enrich_row", fake_enrich)
+    out = ac.run_enrich("ignored.csv", str(tmp_path), cap=10, reveal=False)
+    assert len(out) == 1 and out[0]["company"] == "Nooks"     # edge gated out
+    written = list(csv.DictReader(open(Path(tmp_path) / "contacts.csv")))
+    assert written[0]["company"] == "Nooks"
+    assert list(written[0].keys()) == WORKLIST_COLUMNS
+
+
+def test_run_enrich_isolates_failing_row(tmp_path, monkeypatch):
+    rows = [_row(company="BadCo", fit_label="strong"), _row(company="GoodCo", fit_label="strong")]
+    monkeypatch.setattr(ac, "read_rows", lambda p: rows)
+    def flaky(row, **kw):
+        if row["company"] == "BadCo":
+            raise RuntimeError("boom")
+        return {"_person": {"first_name": "G", "last_name": "", "title": "CEO", "email": "",
+                            "email_status": "", "id": "p", "linkedin_url": "", "is_founder": "yes"},
+                "_org": {}, "_bucket": "founder", "_revealed": False}
+    monkeypatch.setattr(ac, "enrich_row", flaky)
+    out = ac.run_enrich("x.csv", str(tmp_path), reveal=False)
+    assert len(out) == 1 and out[0]["company"] == "GoodCo"     # BadCo isolated, batch survived
