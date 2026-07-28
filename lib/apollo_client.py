@@ -74,3 +74,88 @@ def _get(path, params, *, get=None):
             if attempt == _RETRY - 1:
                 raise
             time.sleep(2 ** attempt)
+
+
+import re
+
+_FOUNDER_SENIORITIES = ["owner", "founder", "c_suite"]
+_FUNCTION_SENIORITIES = ["c_suite", "vp", "head", "director", "manager"]
+
+# Function -> Apollo person_titles filter (partial-match keywords). ai_eng = engineering leaders;
+# gtm_eng = growth/marketing/sales leaders. Proven (2026-07-27 probe) to fix the ai_eng->sales pick.
+_TRACK_TITLES = {
+    "ai_eng": ["engineering", "engineer", "cto", "technical", "ai", "machine learning", "software"],
+    "gtm_eng": ["growth", "marketing", "revenue", "gtm", "sales", "demand", "lifecycle"],
+}
+
+# Title-fit scoring per (track, bucket). Positive = fits; negative = wrong function (down-rank).
+_RANK_FUNCTION = {
+    "ai_eng": [("cto", 100), ("chief tech", 100), ("vp eng", 92), ("head of eng", 90),
+               ("head of ai", 88), ("director of eng", 82), ("engineering manager", 76),
+               ("head of engineering", 90), ("principal eng", 70), ("staff eng", 60),
+               ("engineer", 55), ("sales", -40), ("growth", -30), ("marketing", -30),
+               ("customer success", -40)],
+    "gtm_eng": [("head of growth", 100), ("vp growth", 98), ("head of gtm", 96),
+                ("founding gtm", 94), ("head of marketing", 90), ("vp marketing", 90),
+                ("head of revenue", 88), ("cro", 88), ("head of sales", 84), ("vp sales", 82),
+                ("growth", 72), ("marketing", 66), ("gtm", 80), ("sales", 60),
+                ("engineer", -25)],
+}
+_RANK_FOUNDER = {
+    "ai_eng": [("cto", 100), ("chief tech", 100), ("co-founder", 92), ("cofounder", 92),
+               ("founder", 90), ("ceo", 80), ("chief", 76)],
+    "gtm_eng": [("ceo", 100), ("founder", 96), ("co-founder", 94), ("cofounder", 94),
+                ("chief", 78)],
+}
+
+
+def emp_int(value):
+    """First integer in an employee-count value ('1,001 to 5,000' -> 1001); '' / None -> None."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, int):
+        return value
+    m = re.search(r"\d[\d,]*", str(value))
+    return int(m.group(0).replace(",", "")) if m else None
+
+
+def route_target(headcount, title):
+    """Size x function routing (judgment table in 3-enrichment.md). 'Founding' in the title always
+    means the founder; then size buckets; unknown size -> function head (c_suite covers founders)."""
+    if re.search(r"\bfounding\b", (title or "").lower()):
+        return "founder"
+    emp = emp_int(headcount)
+    if emp is None:
+        return "function"
+    if emp <= 20:
+        return "founder"
+    if emp <= 100:
+        return "function"
+    return "skip"
+
+
+def seniorities_for(bucket):
+    return _FOUNDER_SENIORITIES if bucket == "founder" else _FUNCTION_SENIORITIES
+
+
+def function_titles(track):
+    return list(_TRACK_TITLES.get(track, []))
+
+
+def _kw_matches(kw, t):
+    # Multi-word keywords are deliberate prefixes ("chief tech" -> "chief technology"): left-anchor.
+    # Single keywords match a whole word (+ a common suffix) so "cro"/"sales" don't match
+    # "Cross-functional"/"Salesforce", while "engineer" still matches "engineering".
+    if " " in kw:
+        return re.search(r"\b" + re.escape(kw), t) is not None
+    return re.search(r"\b" + re.escape(kw) + r"(?:ing|ers|er|s)?\b", t) is not None
+
+
+def _score(title, table):
+    t = (title or "").lower()
+    return max((s for kw, s in table if _kw_matches(kw, t)), default=0)
+
+
+def rank_people(people, track, bucket):
+    table = (_RANK_FOUNDER if bucket == "founder" else _RANK_FUNCTION).get(track, [])
+    return sorted(people, key=lambda p: _score(p.get("title"), table), reverse=True)
