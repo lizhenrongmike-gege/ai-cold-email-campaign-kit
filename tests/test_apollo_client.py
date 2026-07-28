@@ -29,3 +29,38 @@ def test_require_key_errors_when_missing(monkeypatch):
     monkeypatch.delenv("APOLLO_API_KEY", raising=False)
     with pytest.raises(SystemExit):
         ac._require_key()
+
+
+def test_search_org_and_people_build_payloads():
+    seen = []
+    def fake(path, payload, token):
+        seen.append((path, payload))
+        return {"organizations": [{"id": "o1", "primary_domain": "x.ai"}],
+                "people": [{"id": "p1", "title": "CTO"}]}
+    orgs = ac.search_org("Nooks", post=fake)
+    assert orgs[0]["id"] == "o1" and "Nooks" in str(seen[0][1])
+    people = ac.search_people("o1", ["vp", "head"], ["engineer"], post=fake)
+    assert people[0]["title"] == "CTO"
+    payload = seen[1][1]
+    assert payload["organization_ids"] == ["o1"]
+    assert payload["person_seniorities"] == ["vp", "head"]
+    assert payload["person_titles"] == ["engineer"]
+
+
+def test_enrich_org_returns_org_object():
+    def fake_get(path, params, token):
+        assert params["domain"] == "x.ai"
+        return {"organization": {"estimated_num_employees": 42}}
+    assert ac.enrich_org("x.ai", get=fake_get)["estimated_num_employees"] == 42
+    assert ac.enrich_org("", get=fake_get) == {}          # no domain -> no call
+
+
+def test_reveal_by_id_and_name():
+    def fake(path, payload, token):
+        assert path.endswith("/people/match")
+        assert payload.get("reveal_personal_emails") is False   # work email only — never leak personal
+        return {"person": {"id": payload.get("id", "byname"), "email": "a@x.ai",
+                           "email_status": "verified"}}
+    assert ac.reveal_by_id("p1", post=fake)["email"] == "a@x.ai"
+    by_name = ac.reveal_by_name("Dana Lee", "x.ai", "Nooks", post=fake)
+    assert by_name["email_status"] == "verified"

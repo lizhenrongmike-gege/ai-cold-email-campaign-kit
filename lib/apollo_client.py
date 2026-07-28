@@ -202,3 +202,47 @@ def resolve_org(row_domain, company, orgs):
     if top_emp >= max(2 * second_emp, second_emp + 10):     # decisively richer -> confident
         return top
     return None                                             # ambiguous -> skip
+
+
+def search_org(name, *, post=None):
+    """FREE org search by name. Returns the org candidate list (never writes companies anywhere —
+    this is disambiguation for an already-chosen company, NOT discovery)."""
+    data = _post("/api/v1/mixed_companies/search",
+                 {"q_organization_name": name, "page": 1, "per_page": 5}, post=post)
+    return (data or {}).get("organizations") or []
+
+
+def enrich_org(domain, *, get=None):
+    """FREE org enrich by domain -> the organization object (headcount + funding). '' -> {}."""
+    if not domain:
+        return {}
+    data = _get("/api/v1/organizations/enrich", {"domain": domain}, get=get)
+    return (data or {}).get("organization") or {}
+
+
+def search_people(org_id, seniorities, titles, *, post=None):
+    """FREE people search scoped to one org, filtered by seniority + function titles. Emails masked."""
+    payload = {"organization_ids": [org_id], "person_seniorities": list(seniorities),
+               "page": 1, "per_page": 10}
+    if titles:
+        payload["person_titles"] = list(titles)
+    data = _post("/api/v1/mixed_people/api_search", payload, post=post)
+    return (data or {}).get("people") or []
+
+
+def reveal_by_id(person_id, *, post=None):
+    """PAID (1 credit) reveal by Apollo person id. Work email only (no personal). -> person obj."""
+    data = _post("/api/v1/people/match",
+                 {"id": person_id, "reveal_personal_emails": False}, post=post)
+    return (data or {}).get("person") or {}
+
+
+def reveal_by_name(name, domain, org_name, *, post=None):
+    """PAID (1 credit) reveal for an already-named contact (YC founder / LinkedIn recruiter)."""
+    payload = {"name": name, "reveal_personal_emails": False}
+    if domain:
+        payload["domain"] = domain
+    if org_name:
+        payload["organization_name"] = org_name
+    data = _post("/api/v1/people/match", payload, post=post)
+    return (data or {}).get("person") or {}
