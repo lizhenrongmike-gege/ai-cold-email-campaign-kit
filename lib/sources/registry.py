@@ -5,10 +5,15 @@ add one entry to _FACTORIES. The orchestrator and gates never change.
 from lib.sources.ashby_jobs import AshbyJobsAdapter, union_keyword
 from lib.sources.jobspy import JobSpyAdapter, search_term_for, DEFAULT_TRACKS
 from lib.sources.apify_yc_jobs import ApifyYCJobsAdapter
+from lib.sources.yc_waas import WaaSAdapter
+from lib.sources.apify_linkedin import LinkedInApifyAdapter, SEARCH_TERMS_BY_TRACK, EXPERIENCE
 
-# Both-track YC keyword sweep (recall-first): a wide relevance search across all YC
-# categories; Layer 1/2 do the precision. Tune on a live calibration run (costs Apify credits).
-APIFY_YC_SWEEP_QUERY = "AI agent OR machine learning OR growth OR go to market"
+# YC scrapes via Algolia, which AND-matches query words and honors no boolean operators, so
+# the old "A OR B OR C" string mis-fired as one big AND bag and gutted recall. YC exposes no
+# per-job date and no sort, so we can't page "newest" either. Recall now comes from LOCATION
+# scope with an empty query ("discover ALL"); precision is fully downstream (role-category
+# gate → Layer 1 → Layer 2). See docs and the registry factory below.
+APIFY_YC_LOCATION = "San Francisco"
 
 
 def _ashby_factory(query, broad=False):
@@ -33,11 +38,39 @@ def _jobspy_factory(query, broad=False):
 
 
 def _apify_yc_factory(query, broad=False):
+    # Location-only broad pull: empty search_query = discover ALL SF YC jobs; all categories.
+    # Precision is downstream (role-category gate → Layer 1 → Layer 2), not at the scrape.
     return ApifyYCJobsAdapter(
-        role="",                                 # all YC categories; search_query drives relevance
-        search_query=APIFY_YC_SWEEP_QUERY,
+        role="",                                 # all categories; role-category gate scopes function
+        search_query="",                         # broad: no keyword gate
+        location=APIFY_YC_LOCATION,
+        max_pages=60,                            # enough pages to reach ~800 results
         max_results=getattr(query, "limit", None),
         track_hint="",                           # both-track sweep; Layer 2 assigns the track
+    )
+
+
+def _waas_factory(query, broad=False):
+    # Full-coverage YC discovery: yc-oss/api hiring list + public company-page JSON. No actor,
+    # no search cap, no auth. `limit` caps hiring companies scanned (omit for all ~1,500).
+    return WaaSAdapter(max_companies=getattr(query, "limit", None))
+
+
+def _apify_linkedin_factory(query, broad=False):
+    # LinkedIn via the valig Apify actor: full JD, up to 1,000/term-run. Per-track term lists;
+    # early-career experience levels at the source (Layer 1 would cut senior anyway).
+    tracks = getattr(query, "tracks", []) or list(SEARCH_TERMS_BY_TRACK)
+    terms = [t for tr in tracks for t in SEARCH_TERMS_BY_TRACK.get(tr, [])]
+    return LinkedInApifyAdapter(
+        search_terms=terms,
+        location_specs=[
+            {"location": "San Francisco Bay Area", "remote": None},   # SF: on-site + hybrid + remote
+            {"location": "United States", "remote": ["2"]},           # remote-anywhere (US)
+        ],
+        experience_levels=[EXPERIENCE["internship"], EXPERIENCE["entry"], EXPERIENCE["associate"]],
+        hours_old=getattr(query, "hours_old", 168),
+        limit=getattr(query, "limit", 200),
+        track_hint="",
     )
 
 
@@ -45,6 +78,8 @@ _FACTORIES = {
     "ashby_jobs": _ashby_factory,
     "jobspy": _jobspy_factory,
     "apify_yc_jobs": _apify_yc_factory,
+    "yc_waas": _waas_factory,
+    "apify_linkedin": _apify_linkedin_factory,
     # add future sources here: "greenhouse": _greenhouse_factory, ...
 }
 

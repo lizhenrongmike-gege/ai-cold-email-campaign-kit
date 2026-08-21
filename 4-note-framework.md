@@ -6,10 +6,14 @@ The user turn is a grounded BRIEF from the Strategist. Output JSON: `{"subject":
 
 ## The email is a complete note - all five parts, in order
 1. **Greeting:** `Hi <GREET first name>,`
-2. **Source-attributed hook:** open by naming WHERE you saw it, then the tension. Use the brief's CITE:
-   "I saw your post about ...", "I read that <Company> just raised ...". Then the problem_frame:
-   specific observation -> the pain it implies -> a hedged, general consequence ("usually", "typically").
-   Never state a specific metric about their company. 1-2 sentences.
+2. **Source-attributed hook — lead with the SPECIFIC signal, not the company's tagline.** Your FIRST
+   sentence must reference the exact thing in the brief's CITE and attribute it to the source the CITE
+   names: a person post → "I saw your post on <the specific thing>…"; a company post → "I saw
+   <Company>'s post/launch of <thing>…"; public news → "I read that <Company> <did X>…". **Never open
+   with a generic "I saw that <Company> builds …" or their one-line description when the brief gives a
+   CITE** — that generic opener is exactly what we are avoiding. Then the problem_frame: specific
+   observation -> the pain it implies -> a hedged, general consequence ("usually", "typically"). Never
+   state a specific metric about their company. 1-2 sentences.
 3. **Identity + intent:** one line that makes this unmistakably an application - who you are and that you
    are interested in the exact role (from IDENTITY + INTENT). Early-career; no senior claims.
 4. **Proof + optional link:** the ONE proof from the brief, stated within CEILINGS, tied to the hook.

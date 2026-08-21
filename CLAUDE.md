@@ -26,7 +26,7 @@ spammy send burns it. Posture is a feature, not a constraint.
 [1] DISCOVER → pull hiring/company signals per source → outputs/companies.csv
 [2] SCORE    → 1-icp-rubric.md → tier each company for fit → outputs/companies-scored.csv
 [3] ENRICH   → 3-enrichment.md → founder + verified email → outputs/contacts.csv
-[4] DRAFT    → 4-note-framework.md + career_ledger.yaml → outputs/notes/<company>.md (DRAFT ONLY)
+[4] DRAFT    → 4-note-framework.md + career_ledger.yaml → Gmail DRAFTS in lizhenrong1718@gmail.com (DRAFT ONLY; --local writes outputs/<track>/notes/*.md instead)
 ```
 State is files in `outputs/`. Every stage is inspectable — stop and let me review
 between stages before running the next one.

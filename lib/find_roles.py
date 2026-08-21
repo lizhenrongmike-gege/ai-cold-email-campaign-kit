@@ -11,10 +11,12 @@ from pathlib import Path
 
 from lib.contract import COLUMNS, DiscoveryQuery, to_row
 from lib.discovery import run_discovery, load_seen_map
+from lib.exporters import write_xlsx
 from lib.filtering import SORT_RANK, load_signals
 from lib.filters.layer1 import classify_layer1
 from lib.filters.location import matches_location
 from lib.filters.recency import within_hours
+from lib.filters.role_category import matches_role_category
 from lib.sources.registry import build_adapters
 
 OUT = Path(__file__).resolve().parent.parent / "outputs"
@@ -43,23 +45,34 @@ def sweep(query, sources=None, broad=False, discover=run_discovery, captured=Non
     return results
 
 
-def gather_candidates(signals, hours_old, location_mode, now=None, seen_map=None, since=None):
-    """Apply recency + location + Layer 1 gates to role postings; return ranked rows.
+def gather_candidates(signals, hours_old, location_mode, now=None, seen_map=None, since=None,
+                      sources=None):
+    """Apply source + recency + location + role-function + Layer 1 gates; return ranked rows.
 
-    Each row is tagged with `first_seen` (capture time, from `seen_map`). When `since` is set,
-    only rows first captured at/after that ISO time survive — this is how Layer 2 targets the
-    newest batch instead of the whole recency window.
+    `sources` (when given) restricts candidates to those swept sources — the fix for a preset
+    like `yc` that must return only its own source, not every row in the shared signals.csv.
+
+    Each row is tagged with `first_seen` (capture time, from `seen_map`). Dateless sources
+    (YC exposes no `date_posted`) fall back to `first_seen`/`captured_date` for recency, so a
+    postless-but-freshly-captured row still passes. When `since` is set, only rows first
+    captured at/after that ISO time survive — this is how Layer 2 targets the newest batch.
     """
     seen_map = seen_map or {}
+    allowed_sources = set(sources) if sources else None
     rows = []
     for s in signals:
         if s.signal_type != "job_posting":
             continue
-        if not within_hours(s.date_posted, hours_old, now=now):
+        if allowed_sources is not None and s.source not in allowed_sources:
+            continue                                                          # only the swept sources
+        first_seen = seen_map.get(s.dedupe_key, "")
+        effective_date = s.date_posted or first_seen or s.captured_date       # dateless (YC) → capture time
+        if not within_hours(effective_date, hours_old, now=now):
             continue
         if not matches_location(s, location_mode):
             continue
-        first_seen = seen_map.get(s.dedupe_key, "")
+        if not matches_role_category(s):                                       # off-function → drop (YC only; no-op for untagged sources)
+            continue
         if since and (not first_seen or first_seen < since):
             continue                                                          # not in the target batch
         decision = classify_layer1(s)
@@ -79,11 +92,8 @@ def gather_candidates(signals, hours_old, location_mode, now=None, seen_map=None
 def write_candidates(rows, out_dir=OUT):
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    path = out_dir / "candidates.csv"
-    with open(path, "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=CANDIDATE_COLUMNS)
-        w.writeheader()
-        w.writerows(rows)
+    path = out_dir / "candidates.xlsx"                              # XLSX-only (no CSV twin)
+    write_xlsx(rows, path, CANDIDATE_COLUMNS)
     return path
 
 
@@ -104,7 +114,8 @@ def run_find_roles(sources=None, hours_old=168, location_mode="both", tracks=Non
         since = run_start
     signals = load_signals(signals_path)
     seen_map = load_seen_map(seen_path)
-    rows = gather_candidates(signals, hours_old, location_mode, seen_map=seen_map, since=since)
+    rows = gather_candidates(signals, hours_old, location_mode, seen_map=seen_map, since=since,
+                             sources=sources)
     return write_candidates(rows, out_dir), len(rows)
 
 

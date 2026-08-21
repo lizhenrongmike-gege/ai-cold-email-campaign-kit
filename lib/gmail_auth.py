@@ -6,6 +6,10 @@ authorize as lizhenrong1718@gmail.com. That mints $GMAIL_TOKEN_PATH used by gmai
 import base64
 import os
 
+from dotenv import load_dotenv
+
+load_dotenv()   # so `python -m lib.gmail_auth` and gmail_drafter() read GMAIL_* from .env
+
 # gmail.compose is the minimal scope that permits draft creation. This module never calls send().
 SCOPES = ["https://www.googleapis.com/auth/gmail.compose"]
 

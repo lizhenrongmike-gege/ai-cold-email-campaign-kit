@@ -32,6 +32,11 @@ class HiringSignal:
     headcount: str = ""
     founded: str = ""
     people: str = ""
+    # Point of contact carried from sourcing straight to Stage-3 enrichment, so Stage 3 doesn't
+    # have to research WHO to contact — it already has the person and can go to email enrichment.
+    contact_name: str = ""          # founder (YC) or recruiter/job-poster (LinkedIn)
+    contact_linkedin: str = ""      # their LinkedIn profile URL
+    contact_role: str = ""          # "founder" | "recruiter"
     raw_notes: str = ""
     dedupe_key: str = ""
 

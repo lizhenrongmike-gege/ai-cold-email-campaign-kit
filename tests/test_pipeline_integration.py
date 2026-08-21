@@ -32,7 +32,7 @@ def test_run_draft_real_default_wiring_offline(tmp_path, monkeypatch):
                       "tests/fixtures/career_profile_sample.yaml",
                       "4-note-framework.md", "4-strategy.md", out_dir=tmp_path)
     assert len(paths) == 1
-    text = paths[0].read_text()
+    text = paths[0]["path"].read_text()
     assert "Subject: Question about Acme AI's evals" in text
     plan = json.loads((tmp_path / "ai_eng" / "plans" / "acme-ai.json").read_text())
     assert plan["chosen_signal"] == 0

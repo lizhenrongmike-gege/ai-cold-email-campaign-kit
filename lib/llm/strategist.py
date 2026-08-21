@@ -29,7 +29,7 @@ def strategize(strategy_doc, card_prompt, bank_prompt, artifact_names, n_bullets
         import anthropic
         client = anthropic.Anthropic()
     resp = client.messages.create(
-        model=MODEL, max_tokens=2000, thinking={"type": "adaptive"},
+        model=MODEL, max_tokens=4000, thinking={"type": "adaptive"},
         system=[{"type": "text", "text": strategy_doc, "cache_control": {"type": "ephemeral"}},
                 {"type": "text", "text": _JSON_ONLY}],
         messages=[{"role": "user",

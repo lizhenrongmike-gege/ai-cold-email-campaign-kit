@@ -13,6 +13,29 @@ SENIOR_TITLE_RE = re.compile(
     r"\b(senior|sr\.?|staff|principal|director|head of|vp|vice president)\b",
     re.I,
 )
+# Clear off-track FUNCTION titles (pure sales / account mgmt / PM / ops-admin) — reject on the
+# title alone so obvious noise never reaches the agent's JD read. Conservative + guarded by
+# KEEP_TITLE_RE below, which protects any builder / applied-AI / growth-eng title from the cut.
+OFF_FUNCTION_TITLE_RE = re.compile(
+    r"\b("
+    r"account (manager|executive|director)|"
+    r"(territory|regional|district|area)\b.{0,25}\b(sales|account|partner|alliance)|"
+    r"(sales|partner|alliance|channel|partnerships?)\s+(manager|director|lead)|"
+    r"business development (manager|director|representative)|"
+    r"\b(bdr|sdr)\b|"
+    r"provider enrollment|enrollment specialist|"
+    r"customer success (manager|director|specialist)|\bcsm\b|"
+    r"recruiter|talent (acquisition|partner|sourcer)|"
+    r"consultant|product manager|"
+    r"claims (specialist|analyst)|coordinator"
+    r")\b",
+    re.I,
+)
+KEEP_TITLE_RE = re.compile(
+    r"\b(engineer|applied ai|ai|ml|machine learning|llm|forward deployed|developer|"
+    r"growth engineer|gtm)\b",
+    re.I,
+)
 MANAGER_TITLE_RE = re.compile(r"\bmanager\b", re.I)
 LEAD_SENIORITY_RE = re.compile(r"\b(engineering lead|tech lead|team lead|lead engineer|lead)\b", re.I)
 LEAD_GENERATION_RE = re.compile(r"\blead (generation|gen)\b", re.I)
@@ -92,6 +115,14 @@ def classify_layer1(signal):
             "reject",
             "senior_title",
             f"Title contains seniority token: {senior.group(0)}.",
+        )
+
+    off = OFF_FUNCTION_TITLE_RE.search(title)
+    if off and not KEEP_TITLE_RE.search(title):
+        return Layer1Decision(
+            "reject",
+            "off_function_title",
+            f"Title is a clear off-track function (sales/account/PM/ops): {off.group(0)}.",
         )
 
     years = _source_metadata_year_floor(raw_notes) or _first_year_floor(text, require_context=True)

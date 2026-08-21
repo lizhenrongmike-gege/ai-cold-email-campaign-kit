@@ -9,14 +9,21 @@ def published_after(published_at, cutoff):
     """True if the ISO date/datetime string is >= cutoff (tz-aware).
 
     Missing or unparseable input returns False. Naive datetimes are assumed UTC.
+
+    A **date-only** stamp (e.g. LinkedIn/Ashby's "2026-07-26", no time-of-day) is counted as
+    the END of that day. Otherwise a coarse date parses to midnight and is aged up to ~24h,
+    which silently drops a job dated *today* from a 24h window it plainly belongs to.
     """
     if not published_at:
         return False
+    s = str(published_at)
     try:
-        dt = datetime.fromisoformat(str(published_at).replace("Z", "+00:00"))
+        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
     except ValueError:
         return False
     if dt.tzinfo is None:
+        if "T" not in s and ":" not in s:                 # date-only -> give it the whole day
+            dt = dt.replace(hour=23, minute=59, second=59)
         dt = dt.replace(tzinfo=timezone.utc)
     return dt >= cutoff
 

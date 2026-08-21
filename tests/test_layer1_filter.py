@@ -173,3 +173,20 @@ def test_rejects_range_years_floor_without_experience_keyword():
 
     assert decision.action == "reject"
     assert decision.label == "required_years_floor"
+
+
+def test_rejects_clear_off_function_titles():
+    for t in ["Account Manager", "Regional Sales Manager", "Provider Enrollment Specialist",
+              "Product Manager", "Business Development Manager", "Account Executive",
+              "Revenue Cycle Coordinator", "Talent Acquisition Partner",
+              "Regional AWS Alliances Partner Manager"]:
+        assert classify_layer1(_posting(t)).action == "reject", t
+        assert classify_layer1(_posting(t)).label == "off_function_title", t
+
+
+def test_keep_list_protects_builder_and_growth_titles():
+    # off-function words appear, but an engineer/AI/growth-eng token must rescue it
+    for t in ["Applied AI Engineer", "Growth Engineer", "Sales Engineer",
+              "Forward Deployed Engineer", "AI Engineer", "Software Engineer",
+              "Application Engineer", "GTM Engineer"]:
+        assert classify_layer1(_posting(t)).action != "reject", t

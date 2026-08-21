@@ -132,37 +132,43 @@ def test_fetch_includes_search_query_and_allows_broad_role(monkeypatch):
 
 
 def test_run_actor_uses_apify_actor_id_and_keeps_token_out_of_url(monkeypatch):
-    calls = []
+    posts, gets = [], []
 
-    class Response:
+    class Resp:
+        def __init__(self, payload):
+            self._payload = payload
+
         def raise_for_status(self):
             return None
 
         def json(self):
-            return [_job()]
+            return self._payload
 
-    def fake_post(url, params, headers, json, timeout):
-        calls.append({
-            "url": url,
-            "params": params,
-            "headers": headers,
-            "json": json,
-            "timeout": timeout,
-        })
-        return Response()
+    def fake_post(url, headers, json, timeout):
+        posts.append({"url": url, "headers": headers, "json": json})
+        return Resp({"data": {"id": "r1", "defaultDatasetId": "d1", "status": "RUNNING"}})
+
+    def fake_get(url, headers, timeout, params=None):
+        gets.append({"url": url, "params": params})
+        if "/datasets/" in url:
+            return Resp([_job()])
+        return Resp({"data": {"status": "SUCCEEDED"}})  # poll response
 
     monkeypatch.setattr("lib.sources._apify.requests.post", fake_post)
+    monkeypatch.setattr("lib.sources._apify.requests.get", fake_get)
+    monkeypatch.setattr("lib.sources._apify.time.sleep", lambda _s: None)
 
     adapter = ApifyYCJobsAdapter(token="secret-token")
     rows = adapter._run_actor({"maxResults": 1})
 
     assert len(rows) == 1
-    assert calls == [{
-        "url": "https://api.apify.com/v2/acts/parsebird~yc-jobs-scraper/run-sync-get-dataset-items",
-        "params": {"clean": "true"},
-        "headers": {"Authorization": "Bearer secret-token"},
-        "json": {"maxResults": 1},
-        "timeout": 180,
-    }]
-    assert "secret-token" not in calls[0]["url"]
-    assert "secret-token" not in str(calls[0]["params"])
+    # start hits the async /runs endpoint for the parsebird actor
+    assert posts[0]["url"] == "https://api.apify.com/v2/acts/parsebird~yc-jobs-scraper/runs"
+    assert posts[0]["headers"] == {"Authorization": "Bearer secret-token"}
+    assert posts[0]["json"] == {"maxResults": 1}
+    # it polled the run, then fetched the dataset
+    assert any("/actor-runs/r1" in g["url"] for g in gets)
+    assert any("/datasets/d1/items" in g["url"] for g in gets)
+    # token never leaks into a URL
+    for call in posts + gets:
+        assert "secret-token" not in call["url"]

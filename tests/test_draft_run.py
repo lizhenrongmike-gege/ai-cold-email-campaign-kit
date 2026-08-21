@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 from lib.draft import run_draft
 from lib.enrich.signalcard import SignalCard
 
@@ -34,7 +35,7 @@ def test_run_draft_enrich_strategize_write(tmp_path):
         generate=_fake_generate,
     )
     assert len(paths) == 1
-    assert "Founding Engineer @ Acme AI" in paths[0].read_text()
+    assert "Founding Engineer @ Acme AI" in paths[0]["path"].read_text()
     plan_file = tmp_path / "ai_eng" / "plans" / "acme-ai.json"
     assert plan_file.exists()
     assert json.loads(plan_file.read_text())["problem_frame"] == "signal -> pain -> usually costs"
@@ -52,6 +53,24 @@ def test_run_draft_pushes_gmail_when_push_given(tmp_path):
         push=lambda subject, body, to: pushed.append((subject, to)),
     )
     assert pushed and pushed[0][1] == "dana@acme.example"
+
+
+def test_run_draft_gmail_mode_delivers_and_writes_no_files(tmp_path):
+    # DEFAULT sink: push given + write_local=False -> a Gmail draft per note, ZERO local files.
+    pushed = []
+
+    def strat(strategy, card_prompt, bank, names, n_bullets, n_signals):
+        return {"chosen_signal": 0, "problem_frame": "p", "chosen_proof": 0,
+                "chosen_artifact": names[0], "bridge_line": "b"}
+
+    results = run_draft("tests/fixtures/worklist_sample.csv",
+                        "tests/fixtures/career_profile_sample.yaml",
+                        "4-note-framework.md", "4-strategy.md", str(tmp_path), cap=1,
+                        build_card=_fake_card, strategize_fn=strat, generate=_fake_generate,
+                        push=lambda subject, body, to: pushed.append(to), write_local=False)
+    assert pushed == ["dana@acme.example"]                        # delivered as a Gmail draft
+    assert len(results) == 1 and results[0]["gmail"] is True and results[0]["path"] is None
+    assert not (Path(tmp_path) / "ai_eng").exists()               # no per-run note/plan/card folders
 
 
 def test_run_draft_respects_cap(tmp_path):
@@ -162,3 +181,25 @@ def test_run_draft_default_gather_resolves_by_config(tmp_path, monkeypatch):
                 "4-note-framework.md", "4-strategy.md", str(tmp_path), cap=1,
                 strategize_fn=strat, generate=lambda f, br: {"subject": "S", "body": "B"})
     assert captured["gather"] is fb          # fallback chosen when APIFY token absent
+
+
+def test_run_draft_batch_prewarms_scrape_when_apify_set(tmp_path, monkeypatch):
+    # with APIFY configured, run_draft pre-warms the post cache via ONE batch run per kind
+    # (person/company) instead of scraping per contact.
+    monkeypatch.setenv("APIFY_API_TOKEN", "t")
+    import lib.enrich.scrape as SC
+    seen = []
+    monkeypatch.setattr(SC, "batch_scrape",
+                        lambda handles, kind, **kw: seen.append((kind, kw.get("cache_dir"))) or {})
+    monkeypatch.setattr(SC, "scrape_linkedin_posts", lambda *a, **k: [])
+    monkeypatch.setattr("lib.llm.normalize.distill_jd_mandate", lambda jd: "m")
+    monkeypatch.setattr("lib.llm.themes.derive_themes", lambda rec, m: ["t"])
+    monkeypatch.setattr("lib.search.web_posts", lambda c, t, **k: [])
+    monkeypatch.setattr("lib.llm.strategist.strategize",
+                        lambda *a, **k: {"chosen_signal": -1, "problem_frame": "p", "chosen_proof": 0,
+                                         "chosen_artifact": "AgentTriage", "bridge_line": "b"})
+    monkeypatch.setattr("lib.llm.draft.generate_note", lambda f, b: {"subject": "S", "body": "B"})
+    run_draft("tests/fixtures/worklist_sample.csv", "tests/fixtures/career_profile_sample.yaml",
+              "4-note-framework.md", "4-strategy.md", str(tmp_path), cap=1)
+    assert any(kind == "company" for kind, _ in seen)          # company batch pre-warm ran
+    assert seen and all("_postcache" in (cd or "") for _, cd in seen)   # cache under out_dir

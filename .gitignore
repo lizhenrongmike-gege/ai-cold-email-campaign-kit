@@ -1,9 +1,17 @@
 .env
 outputs/**
 !outputs/.gitkeep
+output/
 GTM.docx
 career_profile.yaml
+career_ledger.yaml
+# Gmail OAuth secrets (Stage 4 draft delivery) — never commit
+.gmail/
+*client_secret*.json
+*gmail*token*.json
+gmail_token.json
 __pycache__/
 *.pyc
 .DS_Store
 .pytest_cache/
+.superpowers/

@@ -2,6 +2,7 @@ requests>=2.31
 python-dotenv>=1.0
 pytest>=8.0
 pyyaml>=6.0
+openpyxl>=3.1
 anthropic>=0.40
 python-jobspy>=1.1.80
 google-api-python-client>=2.100

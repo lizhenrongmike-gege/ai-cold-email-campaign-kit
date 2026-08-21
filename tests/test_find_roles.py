@@ -16,12 +16,29 @@ def _sig(title, days_ago=1, location="Remote", is_remote="true", desc="Build thi
     )
 
 
-def test_gather_drops_stale_and_undated():
+def test_gather_drops_stale_but_keeps_undated_via_capture_date():
+    # Dateless sources (YC exposes no date_posted) fall back to capture time for recency, so a
+    # freshly-captured undated row survives while a genuinely stale dated row is still dropped.
     sigs = [_sig("AI Engineer", days_ago=1), _sig("AI Engineer", days_ago=30),
             _sig("AI Engineer", days_ago=1)]
-    sigs[2].date_posted = ""  # undated
+    sigs[2].date_posted = ""  # undated -> captured_date (2026-07-13, fresh) carries it
     rows = gather_candidates(sigs, hours_old=168, location_mode="both", now=NOW)
-    assert len(rows) == 1
+    assert len(rows) == 2  # fresh dated + undated-via-capture; the 30-day-old one is dropped
+
+
+def test_gather_drops_undated_when_capture_date_is_stale():
+    s = _sig("AI Engineer", days_ago=1)
+    s.date_posted = ""
+    s.captured_date = "2026-01-01"  # undated AND captured long ago -> still stale
+    assert gather_candidates([s], hours_old=168, location_mode="both", now=NOW) == []
+
+
+def test_gather_restricts_to_given_sources():
+    ashby = _sig("AI Engineer")
+    yc = _sig("AI Engineer")
+    yc.source = "apify_yc_jobs"
+    rows = gather_candidates([ashby, yc], 168, "both", now=NOW, sources=["apify_yc_jobs"])
+    assert [r["source"] for r in rows] == ["apify_yc_jobs"]  # only the swept source survives
 
 
 def test_gather_culls_by_location():
